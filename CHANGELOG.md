@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 Hand over
 - One file from this PC to another PC that runs Confluo, over the networks they share: `confluo send <file>` gives a code, `confluo receive` asks for it (so it stays out of the history of the terminal; scripts can give it as an argument), and the window has "Hand over" with the same two sides. The receiver sees the name and size and says yes or no before anything is saved. Nothing listens until a code is made, only on the networks ticked (private addresses of real network cards by default; public, VPN and virtual ones are left unticked with the reason), TLS 1.3 with `X25519MLKEM768` only, a proof of the secret inside the connection, one receiver, 15 minutes to begin (a running transfer is not cut off by that), every piece hashed and checked before it is written, a file is whole only when the disk has every piece.
@@ -13,6 +13,7 @@ Hand over
 Faults fixed after the review of this release
 - A saved link whose password or signature can no longer be read (another Windows account, a copied folder) says so and stays stopped. "Try again" used to ask the server for the link with the word "hidden" in place of the secret.
 - After a hand over the receiver sees the warning about the file again, beside "Show in folder"; it was only drawn on the side of the sender.
+- The command `confluo` starts on a Windows that has no Visual C++ runtime. In 0.3.0 it did not, so there the installer could not put it on the PATH either.
 - A program behind a harmless name is told also when it is a second copy (`photo.jpg (1).exe`) or has spaces before its real ending.
 - When the first link stops answering and another one is ready, the row of the download says so and has the button beside it; before, both were only in the details.
 - The link between the browser extension and the app: a signed download offer is taken once, so a copy of it sent again within its 120 seconds is refused; and what the app signs to show that it knows the pairing code can no longer be used as the signature of an offer. The app and the extension change together: the extension of 0.3.0 shows "not paired" with this version until you load the new `extension/` folder.

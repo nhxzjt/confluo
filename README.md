@@ -48,7 +48,11 @@ are examples. Measured speeds are under [Benchmarks](#benchmarks).
   connections, the disk, or your own limit: the app names the one cause.
 - **Takes downloads from the browser.** The companion extension hands downloads from Chrome, Edge
   or Firefox to the app over `127.0.0.1` only, with a pairing code that never leaves the PC.
-- **Small.** A 3 MB installer, ready about half a second after launch, no account, no ads,
+- **Gives a file to another PC.** Hand over sends one file straight to another PC that runs Confluo, with
+  a code and a yes, no account and no server in between.
+- **Says what you got.** What was checked about a finished file and by whom, and when a file is a
+  program behind the name of a picture or a document.
+- **Small.** A 12 MB installer, ready in under a second after launch, no account, no ads,
   no telemetry.
 
 ## Screenshots
@@ -488,6 +492,12 @@ and 4.48 s). What changed: the per-network speed meter no longer lags a tick beh
 is accepted early, every lease worth splitting gets a new connection at once, and a refused
 connection ceiling is tested again after one second instead of fifteen.
 
+**0.4.0, measured again on 23 December 2026** (the Confluo app alone, same PC and test server, on
+127.0.0.1, 7 runs each, medians in the order of the table): 1.43, 7.40, 25.39, 5.23, 3.58 and 10.16 s.
+With the lookups on, 0.4.0 takes the SHA-256 of every file; without a limit on the speed that costs about
+half a second per GiB (command line, 5 runs: 1.66 s, and 0.3.0 without it 1.14 s), at the speed of a real
+network it is done while the file arrives.
+
 What is still not a win:
 
 - **One shared bottleneck: the other downloader is 1.4% (0.14 s) faster**, consistently. Confluo spends about that
@@ -509,11 +519,11 @@ What is still not a win:
 
 | Cost | Confluo engine (CLI) | Confluo app | Other downloader |
 |---|---|---|---|
-| CPU time per download (range over scenarios) | 0.1 - 1.7 s | 2.0 - 3.5 s | 12.8 - 60.1 s |
-| Peak memory, whole process tree | 11 - 48 MiB | 358 - 395 MiB | 596 - 700 MiB |
+| CPU time per download (range over scenarios; app: 0.4.0) | 0.1 - 1.7 s | 2.3 - 6.4 s | 12.8 - 60.1 s |
+| Peak memory, whole process tree (app: 0.4.0) | 11 - 48 MiB | 392 - 429 MiB | 596 - 700 MiB |
 | Requests for a 200 MiB file | 1 - 83 | same | about 200 |
-| Installer | | 3.0 MiB | 258 MiB |
-| Launch to ready (installed copy, 3 starts) | | 0.5 - 0.8 s | not measured the same way |
+| Installer (0.4.0) | | 11.5 MiB | 258 MiB |
+| Launch to ready (0.4.0, 42 starts) | | 0.5 - 0.6 s | not measured the same way |
 
 | Hard kill at 50% of a 200 MiB download, then relaunch | Confluo | Other downloader |
 |---|---|---|
@@ -595,7 +605,10 @@ Checked outside `cargo test`, by hand-run scripts in this round:
   the same size is not seen without a checksum.
 - A download task that panics would leave its row "running" until restart. None has been seen.
 - Interface changes are pushed by the OS on Windows only; elsewhere they are polled each second.
-- Completed-file hashing needs an expected checksum (given by you or advertised by the server).
+- With the lookups switched off, a finished file is hashed only when there is a checksum to compare it with
+  (given by you or advertised by the server).
+- **Hand over has been tested between two programs on one PC**, with emulated links, not yet between two
+  real PCs.
 
 ## Licence
 

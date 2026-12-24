@@ -22,7 +22,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Loopback addresses of the tests (a Mac has only the first)
         if: runner.os == 'macOS'
-        run: for n in 2 5 7 11 12 21; do sudo ifconfig lo0 alias "127.0.0.$n" up; done
+        run: for n in $(seq 2 21); do sudo ifconfig lo0 alias "127.0.0.$n" up; done
       # Format, lint, tests and the extension/site syntax check. The desktop shell
       # needs system WebView libraries; it is built in the app job.
       - run: bash scripts/check.sh rust

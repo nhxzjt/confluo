@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "confluo-bridge"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytes",
  "http-body-util",
@@ -161,7 +161,7 @@ dependencies = [
 
 [[package]]
 name = "confluo-engine"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64",
  "bytes",
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "confluo-net"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "libc",
  "socket2",

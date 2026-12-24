@@ -162,6 +162,13 @@ const api = {
     emit("confluo://item", view(it));
   },
 };
+let hand = { role: "", phase: "idle", name: "", size: 0, done: 0, code: "", listening: [], warnings: [], from: null, seconds_left: 0, lanes: [], check: "", claims: null, notices: [], free: null, message: "", reason: "", saved: false };
+api.hand_networks = () => NETS.map((n) => ({ ip: "192.0.2.1", label: n.label, ticked: true, note: null, public: false }));
+api.hand_view = () => hand;
+window.__hand = (change) => {
+  hand = { ...hand, ...change };
+  emit("confluo://hand", hand);
+};
 window.__engine = true;
 export const invoke = async (name, args) => copy(api[name]?.(args) ?? null);
 export const listen = async (name, f) => {

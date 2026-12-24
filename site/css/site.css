@@ -133,6 +133,11 @@ button[aria-pressed="true"] b { text-decoration: line-through; text-decoration-t
 .film video { transform-origin: 50% 0; }
 .near { grid-column: 1 / 6; }
 .light { grid-column: 6 / -1; }
+.app .low { margin-top: clamp(60px, 10svh, 120px); }
+.give { grid-column: 1 / 9; }
+.told { grid-column: 9 / -1; align-self: center; }
+.told h3 + p { margin-top: 14px; }
+.told p + h3 { margin-top: 44px; }
 
 .numbers { padding: clamp(120px, 20svh, 220px) var(--edge); position: relative; }
 .lanes { margin: clamp(40px, 7svh, 80px) calc(var(--edge) * -1) 0; display: grid; gap: 10px; }
@@ -219,7 +224,7 @@ footer p { max-width: 80ch; }
   .places { grid-template-columns: 1fr; margin: 0; gap: 8px; }
   .places li { text-align: left; padding: 0; min-height: 0; }
   .app { padding-top: 26svh; }
-  .near, .light { grid-column: 1 / -1; }
+  .near, .light, .give, .told { grid-column: 1 / -1; }
   .slab { width: 100%; min-width: 0; }
   thead { position: absolute; left: -999px; }
   tbody tr { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 16px 12px; }

@@ -1,6 +1,6 @@
 [package]
 name = "confluo-engine"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 license.workspace = true
 publish = false
@@ -24,7 +24,7 @@ tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_
 tracing = "0.1.44"
 url = "2.5.8"
 webpki-roots = "1.0.12"
-confluo-net = { version = "0.3.0", path = "../confluo-net" }
+confluo-net = { version = "0.4.0", path = "../confluo-net" }
 rustls-platform-verifier = "0.7.1"
 x509-parser = "0.18.1"
 roxmltree = "0.21.3"

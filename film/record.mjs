@@ -229,6 +229,13 @@ if (process.argv[2] === "film") {
     const near = await keep("near", { x: x - 24, y: y - 14, width: w + 48, height: 515 });
     ff("-i", near, "-c:v", "libwebp", "-quality", "88", join(pictures, "one-file.webp"));
     ff("-i", near, "-frames:v", "1", join(docs, "one-file.png"));
+    await js("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Hand over').click()");
+    await hold(0.8);
+    await js("window.__hand({ role: 'receive', phase: 'asking', name: 'coast-from-above.mov', size: 1932735283, claims: 'film', free: 541165879296 })");
+    await hold(1.5);
+    const given = await keep("given");
+    ff("-i", given, "-c:v", "libwebp", "-quality", "86", join(pictures, "hand-over.webp"));
+    ff("-i", given, "-vf", "scale=1240:-1:flags=lanczos", "-frames:v", "1", join(docs, "hand-over.png"));
   }
 }
 ws.close();
