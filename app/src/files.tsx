@@ -91,11 +91,6 @@ function More(props: { it: Item }) {
         <Show when={props.it.status === "queued"}>
           <button onClick={() => void api.moveTo(props.it.id, 0)}>Make it next</button>
         </Show>
-        <Show when={running() && snap()?.other_link}>
-          <button title="Throws away what the first link gave and starts the whole file again from the other link" onClick={() => void api.otherLink(props.it.id)}>
-            Start again from the other link
-          </button>
-        </Show>
         <button class="drop" onClick={() => void api.remove(props.it.id, false)}>
           {props.it.status === "completed" ? "Take off the list" : "Cancel download"}
         </button>
@@ -153,6 +148,14 @@ function File(props: { it: Item }) {
           <button ref={showButton} onClick={() => (contradicts() && !asking() ? setAsking(true) : reveal())}>Show in folder</button>
         </Show>
       </div>
+      <Show when={it().status === "running" && it().snapshot?.other_link}>
+        <div class="line under other">
+          <span class="facts">The first link stopped answering. The other link is ready, but nothing proves it is the same file.</span>
+          <button title="Throws away what the first link gave and starts the whole file again from the other link" onClick={() => void api.otherLink(it().id)}>
+            Start again from the other link
+          </button>
+        </div>
+      </Show>
       <Show when={it().status === "completed" && it().proof?.findings.length}>
         <ul class="proof" aria-label="What was checked">
           <For each={it().proof.findings}>

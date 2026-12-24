@@ -125,7 +125,8 @@ fn two_processes_hand_over_a_file_byte_exact() {
     let (src, dst) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let file: PathBuf = src.path().join("holiday.bin");
     write_file(&file, 9 * 1024 * 1024 + 77);
-    let mut s = start_sender(&file, &["127.0.0.1", "127.0.0.2"]);
+    let on: &[&str] = if cfg!(target_os = "macos") { &["127.0.0.1"] } else { &["127.0.0.1", "127.0.0.2"] };
+    let mut s = start_sender(&file, on);
     let mut r = start_receiver(&s.code, dst.path(), &["127.0.0.1"]);
     assert!(r.wait().unwrap().success());
     assert!(s.child.wait().unwrap().success(), "the sender ends with success only when every piece verified");

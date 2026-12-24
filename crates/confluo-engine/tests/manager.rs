@@ -327,6 +327,32 @@ async fn secrets_in_a_link_are_neither_shown_nor_written() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_link_whose_secret_is_lost_is_never_asked_for_in_its_hidden_form() {
+    let srv = Server::local(Behavior { size: MIB, seed: 22, ..Default::default() }).await;
+    let state = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let link = srv.url().replacen("http://", "http://me:hunter2@", 1);
+    let id = {
+        let m = Manager::open(state.path(), files.path()).unwrap();
+        m.set_settings(settings(files.path(), 1));
+        m.add(NewDownload { paused: true, ..new(link, "s.bin") }).unwrap()
+    };
+    let list = state.path().join("downloads.json");
+    let mut saved: serde_json::Value = serde_json::from_slice(&std::fs::read(&list).unwrap()).unwrap();
+    saved["items"][0]["sealed_urls"] = "AAAA".into();
+    std::fs::write(&list, serde_json::to_vec(&saved).unwrap()).unwrap();
+
+    let m = Manager::open(state.path(), files.path()).unwrap();
+    m.set_settings(settings(files.path(), 1));
+    m.resume(id);
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let row = m.list().remove(0);
+    assert_eq!(row.status, Status::Failed);
+    assert!(row.error.unwrap().contains("add the link again"));
+    assert_eq!(srv.stats().connections.load(std::sync::atomic::Ordering::Relaxed), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_list_from_before_links_were_sealed_is_converted() {
     let state = tempfile::tempdir().unwrap();
     let files = tempfile::tempdir().unwrap();

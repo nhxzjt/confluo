@@ -267,6 +267,7 @@ struct Item {
     control: Option<watch::Sender<Command>>,
     /// Remove the item (and optionally its file) once its task has stopped.
     remove_when_stopped: bool,
+    link_lost: bool,
     /// Resume arrived while a pause was still stopping the download.
     resume_when_stopped: bool,
 }
@@ -447,6 +448,9 @@ fn lenient_settings(v: &serde_json::Value) -> Settings {
     serde_json::from_value(serde_json::Value::Object(base)).unwrap_or_default()
 }
 
+const LINK_LOST: &str =
+    "the link carried a password or signature that cannot be read here; add the link again";
+
 /// The links as they are shown and written (secrets hidden), and the whole links
 /// sealed when any carries a secret and this system can seal them.
 fn hide_links(urls: &[String]) -> (Vec<String>, Option<String>) {
@@ -459,12 +463,12 @@ fn hide_links(urls: &[String]) -> (Vec<String>, Option<String>) {
         .ok()
         .and_then(|plain| secret::seal(&plain))
         .map(|sealed| base64::engine::general_purpose::STANDARD.encode(sealed));
-    (shown, sealed)
+    (shown, Some(sealed.unwrap_or_default()))
 }
 
 /// The whole links of a saved row. A row written before links were sealed is converted
 /// (the flag says so); a sealed one that cannot be opened here fails with a plain reason.
-fn restore_links(rec: &mut Record) -> (Vec<String>, bool) {
+fn restore_links(rec: &mut Record) -> (Vec<String>, bool, bool) {
     if let Some(b64) = &rec.sealed_urls {
         let opened = base64::engine::general_purpose::STANDARD
             .decode(b64)
@@ -472,31 +476,31 @@ fn restore_links(rec: &mut Record) -> (Vec<String>, bool) {
             .and_then(|sealed| secret::open(&sealed))
             .and_then(|plain| serde_json::from_slice::<Vec<String>>(&plain).ok());
         return match opened {
-            Some(urls) if rec.status != Status::Completed => (urls, false),
-            Some(_) => (rec.urls.clone(), false),
+            Some(urls) if rec.status != Status::Completed => (urls, false, false),
+            Some(_) => (rec.urls.clone(), false, false),
             None => {
                 if !matches!(rec.status, Status::Completed) {
                     rec.status = Status::Failed;
-                    rec.error = Some("the link carried a password or signature that cannot be read here; add the link again".into());
+                    rec.error = Some(LINK_LOST.into());
                 }
-                (rec.urls.clone(), false)
+                (rec.urls.clone(), false, true)
             }
         };
     }
     let parsed: Vec<Option<Url>> = rec.urls.iter().map(|u| Url::parse(u).ok()).collect();
     if !parsed.iter().flatten().any(link::has_secret) {
-        return (rec.urls.clone(), false);
+        return (rec.urls.clone(), false, false);
     }
     // An old list: the secrets are in the clear. Seal them (if the row still needs the
     // links) and write only the hidden form from now on.
     let full = rec.urls.clone();
     if rec.status == Status::Completed {
         rec.urls = full.iter().map(|u| link::redact_text(u)).collect();
-        return (rec.urls.clone(), true);
+        return (rec.urls.clone(), true, false);
     }
     let (shown, sealed) = hide_links(&full);
     rec.urls = shown;
-    if sealed.is_none() {
+    if sealed.as_deref() == Some("") {
         rec.status = Status::Failed;
         rec.error = Some("the link carried a password or signature, which this system cannot keep safely; add the link again".into());
     }
@@ -504,7 +508,7 @@ fn restore_links(rec: &mut Record) -> (Vec<String>, bool) {
     if rec.shown_name.starts_with("http") {
         rec.shown_name = link::redact_text(&rec.shown_name);
     }
-    (full, true)
+    (full, true, false)
 }
 
 fn is_secret(name: &str) -> bool {
@@ -578,7 +582,7 @@ impl Manager {
                     .and_then(|sealed| secret::open(&sealed))
                     .and_then(|plain| serde_json::from_slice(&plain).ok())
                     .unwrap_or_default();
-                let (urls, changed) = restore_links(&mut rec);
+                let (urls, changed, link_lost) = restore_links(&mut rec);
                 converted |= changed;
                 Item {
                     rec,
@@ -587,6 +591,7 @@ impl Manager {
                     snapshot: None,
                     control: None,
                     remove_when_stopped: false,
+                    link_lost,
                     resume_when_stopped: false,
                 }
             })
@@ -801,6 +806,7 @@ impl Manager {
                 snapshot: None,
                 control: None,
                 remove_when_stopped: false,
+                link_lost: false,
                 resume_when_stopped: false,
             };
             let view = item.view();
@@ -847,7 +853,10 @@ impl Manager {
     /// Queues a paused or failed download again.
     pub fn resume(&self, id: u64) {
         self.inner.change(id, |item| {
-            if matches!(item.rec.status, Status::Paused | Status::Failed) {
+            if item.link_lost && item.rec.status != Status::Completed {
+                item.rec.status = Status::Failed;
+                item.rec.error = Some(LINK_LOST.into());
+            } else if matches!(item.rec.status, Status::Paused | Status::Failed) {
                 item.rec.status = Status::Queued;
                 item.rec.error = None;
             } else if item.rec.status == Status::Running
@@ -863,7 +872,7 @@ impl Manager {
     /// and the download starts from nothing.
     pub fn fetch_again(&self, id: u64) {
         self.inner.change(id, |item| {
-            if item.rec.status != Status::Failed {
+            if item.rec.status != Status::Failed || item.link_lost {
                 return;
             }
             if let Some(kept) = item.rec.kept.take()
