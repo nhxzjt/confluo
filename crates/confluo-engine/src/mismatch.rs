@@ -106,8 +106,16 @@ pub struct Hidden {
 pub fn hidden_ending(name: &str) -> Option<Hidden> {
     let (rest, last) = name.rsplit_once('.')?;
     let kind = program_ending(last)?;
-    let claim = claim_of_ending(rest.rsplit_once('.')?.1)?;
+    let claim = claim_of_ending(without_copy_number(rest).rsplit_once('.')?.1)?;
     Some(Hidden { claim, ending: last.to_ascii_lowercase(), kind })
+}
+
+fn without_copy_number(name: &str) -> &str {
+    let name = name.trim_end();
+    name.strip_suffix(')')
+        .and_then(|rest| rest.rsplit_once(" ("))
+        .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .map_or(name, |(before, _)| before.trim_end())
 }
 
 /// The claim of a file name, by its last ending; or, when the last ending is a program or a

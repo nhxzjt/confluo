@@ -146,3 +146,14 @@ fn a_program_with_a_hidden_ending_is_told_twice_in_two_ways_and_an_honest_pictur
     let f = put(dir.path(), "photo.png", &std::fs::read(data("basic/png/magika_test.png")).unwrap());
     assert!(notices_of_file(&f, "photo.png").is_empty());
 }
+
+#[test]
+fn a_second_copy_or_spaces_do_not_hide_a_program_ending() {
+    for name in ["photo.jpg (1).exe", "photo.jpg (12).exe", "invoice.pdf    .lnk", "invoice.pdf (2) .scr"] {
+        let codes: Vec<&str> = notices_of_name(name).iter().map(|n| n.code).collect();
+        assert_eq!(codes, ["hidden"], "{name}");
+    }
+    for name in ["setup (1).exe", "photo (1).jpg", "game.v2 (1).exe", "notes (draft).exe"] {
+        assert!(notices_of_name(name).is_empty(), "{name}");
+    }
+}

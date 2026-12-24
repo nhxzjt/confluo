@@ -284,6 +284,7 @@ export function HandOver() {
               <p classList={{ warn: v()!.phase === "failed" }}>
                 {v()!.phase === "done" ? t("finished") : t("failed")}. {why(v()!)}
               </p>
+              <Notices list={v()!.notices} name={v()!.name} />
               <div class="set">
                 <Show when={v()!.saved} fallback={<span />}>
                   <button onClick={() => void api.handReveal()}>{t("show")}</button>
