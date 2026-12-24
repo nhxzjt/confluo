@@ -63,7 +63,7 @@ are examples. Measured speeds are under [Benchmarks](#benchmarks).
 
 The download page, [confluo.nhaajt.com](https://confluo.nhaajt.com):
 
-![The download page: install command and download button](docs/site.png)
+![The download page: the install command, its size, and the source](docs/site.png)
 
 ## Install
 
@@ -404,6 +404,8 @@ share, with no account and no server in between. Pick the file in the window (or
 `confluo send <file>`), and you get a code. The other person pastes it into "Take a file" (or runs
 `confluo receive`, which asks for the code so that it does not stay in the history of the
 terminal), sees the name and size, and says yes or no before anything is saved.
+
+![Taking a file: its name, its size and the free space, and nothing is saved before the answer](docs/hand-over.png)
 
 - **Who can reach what.** Nothing listens until you make a code, and then only on the networks you
   ticked: by default the private addresses of real network cards; public addresses, VPNs and
