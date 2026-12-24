@@ -11,6 +11,7 @@ Hand over
 - The command-line program is 9,417,216 bytes (before Hand over: 8,873,984).
 
 Faults fixed after the review of this release
+- The link between the browser extension and the app: a signed download offer is taken once, so a copy of it sent again within its 120 seconds is refused; and what the app signs to show that it knows the pairing code can no longer be used as the signature of an offer. The app and the extension change together: the extension of 0.3.0 shows "not paired" with this version until you load the new `extension/` folder.
 - A proxy that is there but cannot be used (SOCKS, an HTTPS proxy, a scheme Confluo does not know), from the environment, Windows or a PAC script, no longer means "no proxy": nothing goes direct, and the download stops with one sentence naming the kind of proxy and where it was found.
 - A second link that serves a different file can no longer finish the first link's file unseen. With a checksum of the whole file the second link goes on and the check at the end decides. Without one, a download with less than 64 MiB done starts again from zero on the other link and says so; with more done it keeps trying the first link, says that another link is ready, and the window shows "Start again from the other link" (the command line: `--restart-on-other-link`).
 - A receiver that went silent (its PC lost power) no longer blocks the same person for the 15 minutes: a receiver that proves the secret takes over a claim that has not been accepted; after the yes nothing changes. Every accepted connection has keep-alive.

@@ -12,15 +12,15 @@
 
 <p align="center">
   <a href="https://confluo.nhaajt.com"><b>Website</b></a> ·
-  <a href="https://github.com/nhaajtt/confluo/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/nhxzjt/confluo/releases/latest"><b>Download</b></a> ·
   <a href="#install">Install</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#how-it-works-and-why">How it works</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/nhaajtt/confluo/actions/workflows/ci.yml"><img src="https://github.com/nhaajtt/confluo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/nhaajtt/confluo/releases/latest"><img src="https://img.shields.io/github/v/release/nhaajtt/confluo" alt="Latest release"></a>
+  <a href="https://github.com/nhxzjt/confluo/actions/workflows/ci.yml"><img src="https://github.com/nhxzjt/confluo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/nhxzjt/confluo/releases/latest"><img src="https://img.shields.io/github/v/release/nhxzjt/confluo" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0a0a0c" alt="Windows 10 and 11">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-ff7a45" alt="MIT licence"></a>
 </p>
@@ -71,7 +71,7 @@ irm https://confluo.nhaajt.com/install.ps1 | iex
 
 It downloads the installer, checks its SHA-256 and installs for your user only: the app with
 everything it uses, an icon on the desktop, and the command `confluo` in new terminals. Run it again
-to update. The same installer is in the [latest release](https://github.com/nhaajtt/confluo/releases/latest)
+to update. The same installer is in the [latest release](https://github.com/nhxzjt/confluo/releases/latest)
 for machines that can't run the command; opened from a browser, Windows asks about it first, because it
 has no paid signing certificate.
 

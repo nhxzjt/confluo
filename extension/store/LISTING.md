@@ -13,7 +13,7 @@ GitHub release as `confluo-extension-0.3.0.zip`.
 | Category | Chrome: Workflow & Planning (Productivity). Firefox: Download Management |
 | Language | English |
 | Homepage | https://confluo.nhaajt.com |
-| Support | https://github.com/nhaajtt/confluo/issues |
+| Support | https://github.com/nhxzjt/confluo/issues |
 | Privacy policy | https://confluo.nhaajt.com/privacy |
 | Licence | MIT |
 | Icon | `extension/icon128.png` |
@@ -66,5 +66,5 @@ Remote code: none. All code is in the package.
 
 The extension does nothing visible without the desktop app. To test: install Confluo from
 https://confluo.nhaajt.com (Windows 10 or 11), open Setup, Browser, copy the pairing code into the
-extension's popup, then download any file. The source is at https://github.com/nhaajtt/confluo
+extension's popup, then download any file. The source is at https://github.com/nhxzjt/confluo
 (folder `extension/`); it is plain JavaScript with no build step.

@@ -115,6 +115,7 @@ impl Choice {
     }
 
     /// The same answer with the place its entry came from.
+    #[cfg(windows)]
     fn placed(self, place: &str) -> Self {
         match self {
             Choice::Unusable(u) => Choice::Unusable(Unusable { found_in: place.to_string(), ..u }),

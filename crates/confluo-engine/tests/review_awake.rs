@@ -44,19 +44,21 @@ async fn review_a_download_that_only_retries_keeps_the_pc_awake() {
     assert_eq!(holding, 0, "{holding} holder(s) keep the PC awake while the download only retries");
 }
 
-/// The hold lasts while bytes move and for `awake_for` after the last one: a download that got 2 MiB
-/// and then only stalls and retries holds the PC at the start and lets it go a moment later.
+async fn holders_become(wanted: usize, within: Duration) -> usize {
+    let start = std::time::Instant::now();
+    loop {
+        let now = confluo_engine::awake::holders();
+        if now == wanted || start.elapsed() > within {
+            return now;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_pc_is_held_while_bytes_move_and_let_go_after_they_stop() {
     let _turn = TURN.lock().await;
-    let a = Server::local(Behavior {
-        size: 8 * MIB,
-        rate_per_conn: Some(MIB),
-        stall_after: Some(2 * MIB),
-        stall_count: u32::MAX,
-        ..Default::default()
-    })
-    .await;
+    let a = Server::local(Behavior { size: 256 * MIB, rate_total: Some(MIB), ..Default::default() }).await;
     let dir = tempfile::tempdir().unwrap();
     let mut config = cfg();
     config.give_up_after = None;
@@ -65,11 +67,9 @@ async fn the_pc_is_held_while_bytes_move_and_let_go_after_they_stop() {
     let (ctx, crx) = watch::channel(Command::Run);
     let spec = spec(dir.path(), &[a.url()]);
     let job = tokio::spawn(async move { download(spec, config, rrx, crx, &mut |_| {}).await.is_ok() });
-    tokio::time::sleep(Duration::from_millis(800)).await;
-    let while_moving = confluo_engine::awake::holders();
-    // Every connection stalls after 2 MiB (about 2 s at 1 MiB/s), then nothing moves any more.
-    tokio::time::sleep(Duration::from_secs(8)).await;
-    let after = confluo_engine::awake::holders();
+    let while_moving = holders_become(1, Duration::from_secs(20)).await;
+    drop(a);
+    let after = holders_become(0, Duration::from_secs(20)).await;
     ctx.send(Command::Cancel).unwrap();
     let _ = job.await.unwrap();
     assert_eq!(while_moving, 1, "not held while bytes move");

@@ -36,7 +36,7 @@ async function find(token) {
       const res = await fetch(`http://127.0.0.1:${port}/v1/ping?nonce=${nonce}`, { signal: AbortSignal.timeout(1500) });
       const body = await res.json().catch(() => ({}));
       if (body.app !== "confluo") continue;
-      if (token && body.proof === (await sign(token, nonce))) {
+      if (token && body.proof === (await sign(token, `confluo-ping\n${nonce}`))) {
         knownPort = port;
         return { port, paired: true, version: body.version };
       }
@@ -76,7 +76,7 @@ async function offer(url, extra = {}) {
   try {
     const res = await fetch(`http://127.0.0.1:${bridge.port}/v1/offer`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Confluo-HMAC ${await sign(token, body)}` },
+      headers: { "Content-Type": "application/json", Authorization: `Confluo-HMAC ${await sign(token, `confluo-offer\n${body}`)}` },
       body,
       signal: AbortSignal.timeout(3000),
     });

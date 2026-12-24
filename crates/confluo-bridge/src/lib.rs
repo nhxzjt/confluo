@@ -102,10 +102,46 @@ pub fn proof(token: &str, message: &[u8]) -> String {
     hex(hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, token.as_bytes()), message).as_ref())
 }
 
+pub fn ping_proof(token: &str, nonce: &str) -> String {
+    proof(token, format!("confluo-ping\n{nonce}").as_bytes())
+}
+
+pub fn offer_proof(token: &str, body: &[u8]) -> String {
+    let mut message = b"confluo-offer\n".to_vec();
+    message.extend_from_slice(body);
+    proof(token, &message)
+}
+
 fn proof_matches(token: &str, message: &[u8], given_hex: &str) -> bool {
     unhex(given_hex).is_some_and(|sig| {
         hmac::verify(&hmac::Key::new(hmac::HMAC_SHA256, token.as_bytes()), message, &sig).is_ok()
     })
+}
+
+fn offer_matches(token: &str, body: &[u8], given_hex: &str) -> bool {
+    let mut message = b"confluo-offer\n".to_vec();
+    message.extend_from_slice(body);
+    proof_matches(token, &message, given_hex)
+}
+
+#[derive(Default)]
+struct Seen(std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>);
+
+impl Seen {
+    fn first_time(&self, signature: &str) -> bool {
+        let now = std::time::Instant::now();
+        let keep = std::time::Duration::from_millis(2 * MAX_SKEW_MS + 5_000);
+        let mut seen = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        seen.retain(|_, at| now.duration_since(*at) < keep);
+        if seen.contains_key(signature) {
+            return false;
+        }
+        if seen.len() >= 4096 {
+            return false;
+        }
+        seen.insert(signature.to_string(), now);
+        true
+    }
 }
 
 /// How far an offer's timestamp may be from this computer's clock.
@@ -146,6 +182,7 @@ async fn handle(
     port: u16,
     token: Arc<str>,
     on_offer: Arc<OnOffer>,
+    seen: Arc<Seen>,
 ) -> Result<Response<Full<Bytes>>, Infallible> {
     let header =
         |name: header::HeaderName| req.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
@@ -192,7 +229,7 @@ async fn handle(
                 "app": "confluo",
                 "version": env!("CARGO_PKG_VERSION"),
                 "paired": paired,
-                "proof": nonce.map(|n| proof(&token, n.as_bytes())),
+                "proof": nonce.map(|n| ping_proof(&token, &n)),
             }),
             origin,
         )),
@@ -214,7 +251,7 @@ async fn handle(
             };
             let body = body.to_bytes();
             if let Some(sig) = &signature {
-                if !proof_matches(&token, &body, sig) {
+                if !offer_matches(&token, &body, sig) {
                     return Ok(fail(StatusCode::UNAUTHORIZED, "not paired", origin));
                 }
                 // A signed offer names the moment it was made, so a copy of it
@@ -227,6 +264,9 @@ async fn handle(
                     .and_then(|v| v.get("ts").and_then(serde_json::Value::as_u64));
                 if !ts.is_some_and(|ts| ts.abs_diff(now) <= MAX_SKEW_MS) {
                     return Ok(fail(StatusCode::UNAUTHORIZED, "offer too old", origin));
+                }
+                if !seen.first_time(sig) {
+                    return Ok(fail(StatusCode::CONFLICT, "offer already taken", origin));
                 }
             }
             let Ok(offer) = serde_json::from_slice::<Offer>(&body) else {
@@ -259,15 +299,18 @@ pub async fn serve(token: String, ports: &[u16], on_offer: Arc<OnOffer>) -> io::
         };
         let port = listener.local_addr()?.port();
         let token: Arc<str> = token.into();
+        let seen = Arc::new(Seen::default());
         let task = tokio::spawn(async move {
             loop {
                 let Ok((stream, peer)) = listener.accept().await else { continue };
                 if !peer.ip().is_loopback() {
                     continue;
                 }
-                let (token, on_offer) = (token.clone(), on_offer.clone());
+                let (token, on_offer, seen) = (token.clone(), on_offer.clone(), seen.clone());
                 tokio::spawn(async move {
-                    let svc = service_fn(move |req| handle(req, port, token.clone(), on_offer.clone()));
+                    let svc = service_fn(move |req| {
+                        handle(req, port, token.clone(), on_offer.clone(), seen.clone())
+                    });
                     let conn = hyper::server::conn::http1::Builder::new()
                         .header_read_timeout(std::time::Duration::from_secs(5))
                         .timer(hyper_util::rt::TokioTimer::new())
@@ -359,6 +402,29 @@ mod tests {
         .replace("{port}", &port.to_string())
     }
 
+    #[test]
+    fn a_proof_for_a_ping_is_not_a_signature_for_an_offer_and_the_other_way_round() {
+        let token = "t".repeat(48);
+        let text = &format!("{:032x}", std::process::id());
+        assert_ne!(ping_proof(&token, text), offer_proof(&token, text.as_bytes()));
+        assert_ne!(ping_proof(&token, text), proof(&token, text.as_bytes()));
+        assert_ne!(offer_proof(&token, text.as_bytes()), proof(&token, text.as_bytes()));
+        assert!(!offer_matches(&token, text.as_bytes(), &ping_proof(&token, text)));
+        assert!(offer_matches(&token, text.as_bytes(), &offer_proof(&token, text.as_bytes())));
+    }
+
+    #[test]
+    fn a_signature_is_new_once_and_the_list_has_an_end() {
+        let seen = Seen::default();
+        assert!(seen.first_time("aa"));
+        assert!(!seen.first_time("aa"));
+        for i in 0..5000 {
+            let _ = seen.first_time(&format!("sig{i}"));
+        }
+        assert!(!seen.first_time("fresh"), "past the cap nothing new is taken");
+        assert!(!seen.first_time("aa"));
+    }
+
     #[tokio::test]
     async fn only_a_paired_extension_gets_in() {
         let dir = tempfile::tempdir().unwrap();
@@ -387,29 +453,27 @@ mod tests {
         // The extension's way in: the offer signed with the code, the code itself never sent.
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
         let signed = format!(r#"{{"url":"https://example.com/s.zip","ts":{now}}}"#);
-        let sig = format!("Authorization: Confluo-HMAC {}\r\n", proof(&token, signed.as_bytes()));
+        let sig = format!("Authorization: Confluo-HMAC {}\r\n", offer_proof(&token, signed.as_bytes()));
         let (code, text) = send(p, post(p, &host, &format!("{sig}{ext}"), &signed)).await;
         assert_eq!(code, 200, "{text}");
+        assert_eq!(send(p, post(p, &host, &format!("{sig}{ext}"), &signed)).await.0, 409);
+        assert_eq!(seen.lock().unwrap().len(), 1, "the copy reached the downloads");
         // The same signature on a different body, a stale offer, and a wrong key: refused.
         let other = signed.replace("s.zip", "t.zip");
         assert_eq!(send(p, post(p, &host, &format!("{sig}{ext}"), &other)).await.0, 401);
         let stale = r#"{"url":"https://example.com/s.zip","ts":1000}"#;
-        let stale_sig = format!("Authorization: Confluo-HMAC {}\r\n", proof(&token, stale.as_bytes()));
+        let stale_sig = format!("Authorization: Confluo-HMAC {}\r\n", offer_proof(&token, stale.as_bytes()));
         assert_eq!(send(p, post(p, &host, &format!("{stale_sig}{ext}"), stale)).await.0, 401);
-        let forged = format!("Authorization: Confluo-HMAC {}\r\n", proof("not the code", signed.as_bytes()));
+        let forged =
+            format!("Authorization: Confluo-HMAC {}\r\n", offer_proof("not the code", signed.as_bytes()));
         assert_eq!(send(p, post(p, &host, &format!("{forged}{ext}"), &signed)).await.0, 401);
         assert_eq!(seen.lock().unwrap().len(), 1);
         seen.lock().unwrap().clear();
         // Asked with a nonce, the bridge proves it knows the code without showing it.
-        let ask = format!(
-            "GET /v1/ping?nonce=00112233445566778899aabbccddeeff HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
-        );
+        let nonce = format!("{now:032x}");
+        let ask = format!("GET /v1/ping?nonce={nonce} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
         let (code, text) = send(p, ask).await;
-        assert!(
-            code == 200
-                && text.contains(&proof(&token, b"00112233445566778899aabbccddeeff"))
-                && !text.contains(&token)
-        );
+        assert!(code == 200 && text.contains(&ping_proof(&token, &nonce)) && !text.contains(&token));
 
         // A paired extension: accepted.
         let (code, text) = send(p, post(p, &host, &format!("{auth}{ext}"), body)).await;

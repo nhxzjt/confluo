@@ -46,7 +46,7 @@ pub fn digests(data: &[u8]) {
         assert!(hex.bytes().all(|b| b.is_ascii_hexdigit()));
     }
     if let Some(c) = hash::Checksum::parse(&t) {
-        assert!(matches!(c.hex.len(), 32 | 40 | 64));
+        assert!(matches!(c.hex.len(), 32 | 40 | 64 | 128));
     }
 }
 
