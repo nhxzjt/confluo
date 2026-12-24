@@ -4,6 +4,7 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,16 +34,18 @@ jobs:
       - run: pnpm install --frozen-lockfile && pnpm tauri build
         working-directory: app
       - name: Software bill of materials
+        shell: bash
         run: |
           cargo install cargo-cyclonedx --version 0.5.7 --locked
           cargo cyclonedx --format json --all
-          mkdir sbom && find . -name "*.cdx.json" -not -path "./target/*" -exec cp {} sbom/ \;
+          mkdir sbom && find . -name "*.cdx.json" -not -path "./target/*" -not -path "./sbom/*" -exec cp {} sbom/ \;
       - name: Checksums
         shell: bash
         run: |
           cd target/release/bundle/nsis
           sha256sum *.exe > SHA256SUMS.txt
       - uses: actions/attest-build-provenance@a2bbfa25375fe432b6a289bc6b6cd05ecd0c4c32 # v1
+        if: github.ref_type == 'tag'
         with:
           subject-path: target/release/bundle/nsis/*.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
