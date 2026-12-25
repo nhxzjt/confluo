@@ -316,7 +316,12 @@ async fn secrets_in_a_link_are_neither_shown_nor_written() {
     if cfg!(windows) {
         wait_for(&m, "completion", |m| m.list()[0].status == Status::Completed).await;
         assert_eq!(std::fs::read(files.path().join("s.bin")).unwrap(), content(21, MIB));
-        let after = std::fs::read_to_string(state.path().join("downloads.json")).unwrap();
+        let saved = || std::fs::read_to_string(state.path().join("downloads.json")).unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while saved().contains("sealed_urls\": \"") && std::time::Instant::now() < until {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let after = saved();
         assert!(
             !after.contains("hunter2") && !after.contains("sealed_urls\": \""),
             "a finished row keeps no sealed link"
