@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+Nothing in how Confluo works has changed.
+- The programs no longer carry the folder paths of the PC they were built on.
+- The release workflow collects its bill of materials again, and it can be started by hand.
+
 ## 0.4.0
 
 Hand over
