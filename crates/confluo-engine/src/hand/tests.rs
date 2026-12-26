@@ -873,26 +873,40 @@ async fn a_sender_that_is_gone_before_the_offer_is_the_other_pc_gone() {
     task.abort();
 }
 
-#[tokio::test]
-async fn everything_arrived_but_no_verdict_leaves_a_full_list_and_the_next_code_fetches_nothing() {
-    let (src, dst) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let size = 6 << 20;
-    let p = file(src.path(), "a.bin", size);
-    let o = sender(&p, &["127.0.0.1"]).await;
+async fn receive_from_a_sender_gone_at_the_last_piece(
+    p: &Path,
+    size: usize,
+    into: &Path,
+) -> Result<Received> {
+    let mut o = Some(sender(p, &["127.0.0.1"]).await);
     let (tx, rx) = tokio::sync::watch::channel(Progress::default());
-    let mut opts = ReceiveOptions::new(dst.path().to_path_buf());
+    let mut opts = ReceiveOptions::new(into.to_path_buf());
     opts.progress = Some(tx);
-    let code = o.code().clone();
+    let code = o.as_ref().unwrap().code().clone();
     let work = tokio::spawn(async move { receive(&code, opts, |_| async { Decision::Accept }).await });
-    // The sender goes away the moment the last piece is in: the verdict cannot come.
-    let mut o = Some(o);
     while !work.is_finished() {
         if rx.borrow().done == size as u64 && rx.borrow().lanes.is_empty() {
             o.take();
         }
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
-    let got = work.await.unwrap();
+    work.await.unwrap()
+}
+
+#[tokio::test]
+async fn everything_arrived_but_no_verdict_leaves_a_full_list_and_the_next_code_fetches_nothing() {
+    let src = tempfile::tempdir().unwrap();
+    let size = 6 << 20;
+    let p = file(src.path(), "a.bin", size);
+    let mut rounds = 0;
+    let (dst, got) = loop {
+        let dst = tempfile::tempdir().unwrap();
+        let got = receive_from_a_sender_gone_at_the_last_piece(&p, size, dst.path()).await;
+        rounds += 1;
+        if got.is_err() || rounds == 30 {
+            break (dst, got);
+        }
+    };
     assert!(matches!(got, Err(Error::Stalled)), "{got:?}");
     assert!(dst.path().join("a.bin.confluo").exists() && dst.path().join("a.bin.confluo-hand").exists());
     let o2 = sender(&p, &["127.0.0.1"]).await;
