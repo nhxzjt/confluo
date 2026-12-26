@@ -364,6 +364,13 @@ fn take_proxy_password(p: &mut ProxySettings) -> Option<String> {
     Some(pw)
 }
 
+fn proxy_account(url: &str) -> Option<(String, Option<u16>, String)> {
+    let text = url.trim();
+    let with_scheme = if text.contains("://") { text.to_string() } else { format!("http://{text}") };
+    let url = Url::parse(&with_scheme).ok()?;
+    Some((url.host_str()?.to_string(), url.port(), url.username().to_string()))
+}
+
 /// The proxies a setting means.
 fn build_proxies(p: &ProxySettings, memory_password: Option<&str>) -> Proxies {
     match p.mode {
@@ -687,6 +694,9 @@ impl Manager {
                     *self.inner.proxy_password.lock().unwrap() = Some(pw);
                 }
             }
+        } else if proxy_account(&self.settings().proxy.url) != proxy_account(&settings.proxy.url) {
+            settings.proxy.sealed_password = None;
+            *self.inner.proxy_password.lock().unwrap() = None;
         }
         self.inner.resolver.set_on(settings.own_dns);
         let memory = self.inner.proxy_password.lock().unwrap().clone();
@@ -852,6 +862,11 @@ impl Manager {
 
     /// Queues a paused or failed download again.
     pub fn resume(&self, id: u64) {
+        let did_not_match =
+            |i: &Item| i.rec.id == id && i.rec.status == Status::Failed && i.rec.kept.is_some();
+        if self.inner.state.lock().unwrap().items.iter().any(did_not_match) {
+            return self.fetch_again(id);
+        }
         self.inner.change(id, |item| {
             if item.link_lost && item.rec.status != Status::Completed {
                 item.rec.status = Status::Failed;

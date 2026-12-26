@@ -72,7 +72,8 @@ export async function cut(net: Net) {
   const on = nets().filter((n) => n.on && n.cuttable).map((n) => n.id);
   const next = net.on ? on.filter((id) => id !== net.id) : [...on, net.id];
   if (!next.length) return say(`${net.label} is the last one carrying anything, so it stays.`, true);
-  const all = interfaces().filter((i) => i.up && i.has_gateway && i.addrs.length > 0);
+  const keptOut = new Set(nets().filter((n) => n.metered).map((n) => n.id));
+  const all = interfaces().filter((i) => i.up && i.has_gateway && i.addrs.length > 0 && !keptOut.has(i.name));
   await saveSettings({ networks: all.every((i) => next.includes(i.name)) ? { mode: "auto" } : { mode: "only", names: next } });
   await refreshNetwork().catch(() => {});
 }

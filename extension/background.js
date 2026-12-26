@@ -92,7 +92,9 @@ api.runtime.onInstalled.addListener(() => {
 
 api.contextMenus.onClicked.addListener(async (info) => {
   if (info.menuItemId === "confluo-link" && info.linkUrl) {
-    await offer(info.linkUrl, { referrer: info.pageUrl });
+    if (await offer(info.linkUrl, { referrer: info.pageUrl })) return;
+    own.add(info.linkUrl);
+    await api.downloads.download({ url: info.linkUrl });
   }
 });
 
@@ -128,7 +130,7 @@ async function giveBack(id, url) {
 api.downloads.onCreated.addListener(async (item) => {
   const { capture, token } = await settings();
   const url = item.finalUrl || item.url;
-  if (own.delete(url)) return;
+  if (own.delete(item.url) || own.delete(url)) return;
   // Without a pairing code nothing can be handed over, so the download is left alone.
   if (!capture || !token || !/^https?:\/\//i.test(url) || item.state !== "in_progress") return;
   // Chromium can hold a download while the app is asked, so nothing is fetched twice.

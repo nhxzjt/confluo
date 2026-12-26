@@ -15,7 +15,7 @@ const HISTORY = 240; // one minute at four samples a second
 export const [items, setItems] = createStore<Item[]>([]);
 export const [settings, setSettings] = createSignal<Settings | null>(null);
 export const [routes, setRoutes] = createSignal<Route[]>([]);
-export const [interfaces, setInterfaces] = createSignal<Interface[]>([]);
+export const [interfaces, setInterfaces] = createSignal<Interface[]>([], { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
 export const [bridge, setBridge] = createSignal<BridgeInfo | null>(null);
 /// The download that is unfolded.
 export const [opened, setOpened] = createSignal<number | null>(null);

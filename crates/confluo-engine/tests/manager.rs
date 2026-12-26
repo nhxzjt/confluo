@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 
-use confluo_engine::manager::{Event, Manager, Networks, NewDownload, Settings, Status};
+use confluo_engine::manager::{
+    Event, Manager, Networks, NewDownload, ProxyMode, ProxySettings, Settings, Status,
+};
 use confluo_testsrv::{Behavior, Server, content};
 use sha2::{Digest as _, Sha256};
 
@@ -447,4 +449,87 @@ async fn a_file_that_fails_its_checksum_is_kept_until_fetched_again() {
     wait_for(&m, "the second fetch", |m| m.list()[0].status == Status::Completed).await;
     assert!(!kept.exists(), "the wrong copy is deleted when fetching again");
     assert_eq!(std::fs::read(files.path().join("x.bin")).unwrap(), content(31, MIB));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn resuming_a_file_that_did_not_match_fetches_it_again_and_forgets_the_wrong_copy() {
+    let srv = Server::local(Behavior {
+        size: 8 * MIB,
+        seed: 32,
+        corrupt_at: Some(1000),
+        corrupt_count: 1,
+        rate_total: Some(16 * MIB),
+        ..Default::default()
+    })
+    .await;
+    let state = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let m = Manager::open(state.path(), files.path()).unwrap();
+    m.set_settings(settings(files.path(), 1));
+    let sum: String = Sha256::digest(content(32, 8 * MIB)).iter().map(|b| format!("{b:02x}")).collect();
+    let id = m.add(NewDownload { checksum: Some(sum), ..new(srv.url(), "y.bin") }).unwrap();
+    wait_for(&m, "the mismatch", |m| m.list()[0].status == Status::Failed).await;
+    let kept = m.list()[0].kept.clone().expect("the wrong file is kept");
+    m.resume(id);
+    wait_for(&m, "the second fetch to start", |m| m.list()[0].status != Status::Failed).await;
+    assert!(m.list()[0].kept.is_none(), "a row that runs again no longer offers to fetch it again");
+    wait_for(&m, "the second fetch", |m| m.list()[0].status == Status::Completed).await;
+    assert!(!kept.exists());
+}
+
+fn listening_proxy() -> (u16, tokio::sync::mpsc::UnboundedReceiver<String>) {
+    use std::io::{Read as _, Write as _};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    std::thread::spawn(move || {
+        while let Ok((mut stream, _)) = listener.accept() {
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                let mut head = Vec::new();
+                let mut byte = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
+                    head.push(byte[0]);
+                }
+                if head.is_empty() {
+                    return;
+                }
+                let _ = stream
+                    .write_all(b"HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+                let _ = tx.send(String::from_utf8_lossy(&head).to_ascii_lowercase());
+            });
+        }
+    });
+    (port, rx)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_password_of_one_proxy_is_never_given_to_another() {
+    let (first, mut first_asked) = listening_proxy();
+    let (second, mut second_asked) = listening_proxy();
+    let state = tempfile::tempdir().unwrap();
+    let files = tempfile::tempdir().unwrap();
+    let m = Manager::open(state.path(), files.path()).unwrap();
+    let use_proxy = |url: String| {
+        let kept = m.settings().proxy.sealed_password;
+        m.set_settings(Settings {
+            proxy: ProxySettings { mode: ProxyMode::Manual, url, sealed_password: kept },
+            ..settings(files.path(), 1)
+        });
+    };
+    let ask = |name: &str| m.add(new(format!("http://files.example.test/{name}"), name)).unwrap();
+    let wait = Duration::from_secs(20);
+
+    use_proxy(format!("ann:secret@127.0.0.1:{first}"));
+    use_proxy(m.settings().proxy.url);
+    let id = ask("a.bin");
+    let head = tokio::time::timeout(wait, first_asked.recv()).await.unwrap().unwrap();
+    assert!(head.contains("proxy-authorization: basic"), "saving other settings keeps the login: {head}");
+    m.remove(id, false);
+
+    use_proxy(format!("127.0.0.1:{second}"));
+    assert!(m.settings().proxy.sealed_password.is_none());
+    ask("b.bin");
+    let head = tokio::time::timeout(wait, second_asked.recv()).await.unwrap().unwrap();
+    assert!(!head.contains("proxy-authorization"), "the first proxy's password went to the second: {head}");
 }

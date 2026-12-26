@@ -146,7 +146,10 @@ export function HandOver() {
     setBad("");
   };
   onCleanup(() => setBad(""));
-  const begin = (run: () => Promise<void>) => void run().catch((e) => setBad(String(e)));
+  const begin = (run: () => Promise<void>) => {
+    setBad("");
+    void run().catch((e) => setBad(String(e)));
+  };
 
   return (
     <div class="scrim" onClick={(e) => e.target === e.currentTarget && close()}>

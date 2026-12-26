@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2
+
+- The password of a proxy is forgotten when its address, port or user changes. Before, it was sent on to the new proxy.
+- "Try again" on a file that did not match its published checksum fetches it again. Before, it checked the same wrong copy again and failed the same way.
+- Settings can be changed while the download folder is away, for example on a drive that is not plugged in. Before, every change was refused, also one that had nothing to do with the folder.
+- "Download with Confluo" in the browser falls back to the browser's own download when the app does not take the link, instead of doing nothing.
+- The keyboard focus stays where it is in the window; a refresh of the networks took it away every five seconds.
+- The button that cuts and restores the networks of a download leaves out the metered ones that were kept out from the start.
+- Hand over: the message of an earlier failure goes away when a new one begins.
+
 ## 0.4.1
 
 Nothing in how Confluo works has changed.
