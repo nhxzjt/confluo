@@ -788,7 +788,7 @@ async fn once(
             done,
             rate,
             share: Some(share),
-            eta_secs: (rate > 1.0 && share > 0.0).then(|| done as f64 * (1.0 - share) / share / rate),
+            eta_secs: (rate > 1.0 && share > 0.0).then_some(done as f64 * (1.0 - share) / share / rate),
             connections: snaps.iter().map(|s| s.connections).sum(),
             routes: snaps,
             map,

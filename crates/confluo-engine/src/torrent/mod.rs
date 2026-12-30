@@ -446,7 +446,7 @@ impl Job {
             blank.size = Some(stats.total_bytes);
             blank.done = stats.progress_bytes;
             blank.rate = rate;
-            blank.eta_secs = (rate > 1.0).then(|| left as f64 / rate);
+            blank.eta_secs = (rate > 1.0).then_some(left as f64 / rate);
             blank.connections = snaps.iter().map(|s| s.connections).sum();
             blank.sources = blank.connections;
             blank.verdict =
