@@ -25,7 +25,8 @@ const name = (it: Item) => it.file_name || host(it.urls[0]);
 
 function facts(it: Item): string {
   const s = it.snapshot;
-  const size = it.size != null ? `${bytes(it.done)} of ${bytes(it.size)}` : bytes(it.done);
+  const part = s?.share == null ? "" : `, ${Math.floor(s.share * 100)}%`;
+  const size = it.size != null ? `${bytes(it.done)} of ${bytes(it.size)}` : `${bytes(it.done)}${part}`;
   switch (it.status) {
     case "running": {
       if (s && s.phase !== "downloading") return `${PHASES[s.phase] ?? s.phase}, ${size}`;

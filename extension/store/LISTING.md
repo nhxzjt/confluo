@@ -1,8 +1,8 @@
 # Store listing for the Confluo extension
 
 The same package goes to both stores: every file directly inside `extension/`, zipped with
-`manifest.json` at the top level (no `test/` or `store/`). The zip for 0.4.2 is attached to the
-GitHub release as `confluo-extension-0.4.2.zip`.
+`manifest.json` at the top level (no `test/` or `store/`). The zip for 1.0.0 is attached to the
+GitHub release as `confluo-extension-1.0.0.zip`.
 
 ## Common fields
 
@@ -30,14 +30,16 @@ With the extension paired:
 
 - A download you start in the browser is handed to Confluo instead, and the browser does not
   fetch it a second time.
-- "Download with Confluo" appears when you right-click a link.
+- "Download with Confluo" appears when you right-click a link, magnet links too.
+- If you turn it on, the extension finds the video a page plays, says so on its button, and hands it
+  over when you press Save. Confluo makes one MP4 of it. Protected videos are left alone.
 - If Confluo is not running, or the extension is not paired, the browser downloads as usual.
 
 Setting it up takes a minute: install Confluo from https://confluo.nhaajt.com, open Setup, then
 Browser, copy the pairing code, and paste it into this extension.
 
-Privacy: the extension talks to one address only, 127.0.0.1, which is the Confluo app on your own
-computer. It collects nothing and sends nothing to any server. The pairing code is never
+Privacy: what the extension finds goes to one address only, 127.0.0.1, which is the Confluo app on
+your own computer. It collects nothing and sends nothing to any server. The pairing code is never
 transmitted; each side only proves that it knows it. Cookies are passed to the app only if you
 turn that option on.
 
@@ -46,11 +48,12 @@ turn that option on.
 | Permission | Reason |
 |---|---|
 | `downloads` | To notice a download starting, hold it, and cancel the browser's copy once the app has taken it over. |
-| `storage` | To keep the pairing code and the two switches (take over downloads, send cookies) in the browser's local storage. |
+| `storage` | To keep the pairing code and the three switches (take over downloads, find videos, send cookies) in the browser's local storage. |
 | `contextMenus` | For the "Download with Confluo" entry on links. |
-| Host `http://127.0.0.1/*` | The only address the extension contacts: the Confluo app on the same computer. |
+| Host `http://127.0.0.1/*` | The Confluo app on the same computer, the only place anything is handed to. |
 | `cookies` (optional) | Requested only when the user turns on "send cookies", so that downloads behind a login work in the app. |
-| `<all_urls>` (optional) | Requested together with `cookies`, because cookies can only be read for sites the extension may access. |
+| `webRequest` (optional) | Requested only when the user turns on "Find the videos a page plays", to notice a page loading a video list (`.m3u8`). Nothing is blocked or changed. |
+| `<all_urls>` (optional) | Requested together with `cookies` or `webRequest`, because both work only for sites the extension may access. With `webRequest`, a list the page loaded is read once more from the same site, to know which qualities belong to one video. |
 
 Single purpose: handing downloads from the browser to the Confluo desktop app.
 

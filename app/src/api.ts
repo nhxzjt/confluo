@@ -28,6 +28,7 @@ export interface Snapshot {
   phase: Phase;
   file_name: string;
   size: number | null;
+  share: number | null;
   done: number;
   rate: number;
   eta_secs: number | null;
@@ -77,6 +78,7 @@ export interface Settings {
   proof_lookups: boolean;
   post_quantum_only: boolean;
   own_dns: boolean;
+  video_height: number;
   minisign_pins: { host: string; key: string }[];
 }
 

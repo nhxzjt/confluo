@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0
+
+Videos that come in pieces
+- A link to a video list (`.m3u8`) is fetched over every network and put together into one MP4, without re-encoding. Setup has the highest quality to take; the command line has `--video-height`.
+- The extension can find the videos a page plays and hand one over with the name of the page. It is off until it is turned on, and asks the browser for the permission only then.
+
+Torrents
+- Magnet links and links to `.torrent` files, over every network at once. Confluo takes no incoming connections, answers no questions of strangers, and stops sharing when the download ends.
+- "Download with Confluo" in the browser takes magnet links too.
+
+Faults fixed
+- A paused download whose name was already taken in the folder, so that it was called "file (1)", goes on where it stopped. Before, it began again from zero after a pause and left the first part behind.
+
 ## 0.4.2
 
 - The password of a proxy is forgotten when its address, port or user changes. Before, it was sent on to the new proxy.

@@ -32,7 +32,8 @@ mod paths;
 mod samples;
 mod types;
 
-use paths::*;
+pub(crate) use paths::{Claim, Earlier, claim_part, earlier, in_use};
+use paths::{Paths, plan_paths};
 use samples::*;
 pub use types::*;
 
@@ -553,6 +554,12 @@ pub async fn download(
     mut command: watch::Receiver<Command>,
     on_snapshot: &mut (dyn FnMut(Snapshot) + Send),
 ) -> Result<Outcome> {
+    if spec.urls.first().is_some_and(crate::torrent::is_torrent) {
+        return crate::torrent::run(spec, cfg, routes_rx, command, on_snapshot).await;
+    }
+    if spec.urls.first().is_some_and(crate::video::is_list_link) {
+        return crate::video::run(spec, cfg, routes_rx, command, on_snapshot).await;
+    }
     let mut spec = spec;
     let mut said: Vec<String> = Vec::new();
     loop {
@@ -569,6 +576,9 @@ pub async fn download(
                 ));
                 spec.urls = vec![link];
                 command.borrow_and_update();
+            }
+            Err(Error::VideoList) => {
+                return crate::video::run(spec, cfg, routes_rx, command, on_snapshot).await;
             }
             other => return other,
         }
@@ -600,29 +610,16 @@ async fn download_once(
         travel: Some(travel.clone()),
         resolver: cfg.resolver.clone(),
         ech: cfg.resolver.is_some(),
+        outside_only: false,
     };
     let (mut cmd_closed, mut routes_closed) = (false, false);
     let mut notes: Vec<String> = Vec::new();
     let blank = |phase: Phase, notes: &[String]| Snapshot {
-        phase,
-        file_name: spec.file_name.clone().or_else(|| name::from_url(&primary_url)).unwrap_or_default(),
-        size: None,
-        done: 0,
-        rate: 0.0,
-        eta_secs: None,
-        connections: 0,
-        routes: Vec::new(),
-        map: Vec::new(),
-        verdict: Verdict::Network,
-        shared_uplink: false,
-        resumable: true,
-        sources: 1,
-        steals: 0,
-        flush_ms: 0,
         notes: notes.to_vec(),
-        other_link: false,
-        read_by: None,
-        placed: None,
+        ..Snapshot::blank(
+            phase,
+            spec.file_name.clone().or_else(|| name::from_url(&primary_url)).unwrap_or_default(),
+        )
     };
 
     // ---- Probe, retrying over every route until one answers. ----
@@ -858,6 +855,7 @@ async fn download_once(
         done,
         travel: Some(travel.tally()),
         wrote: ctx.provenance.lock().unwrap().to_record(),
+        pieces: None,
     };
     if !whole && fresh {
         journal::save(&paths.journal, &journal_of(RangeSet::new())).map_err(Error::Disk)?;
@@ -1367,6 +1365,7 @@ async fn download_once(
             phase,
             file_name: paths.name.clone(),
             size: final_size,
+            share: None,
             done: done_bytes,
             rate,
             eta_secs: final_size.filter(|_| rate > 1.0).map(|s| s.saturating_sub(done_bytes) as f64 / rate),

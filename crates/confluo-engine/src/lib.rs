@@ -29,7 +29,9 @@ pub mod routes;
 pub mod sched;
 pub mod secret;
 pub mod tls;
+pub mod torrent;
 pub mod tuner;
+pub mod video;
 
 pub use download::{Command, Config, Outcome, Phase, Route, Snapshot, Spec, Verdict, download};
 pub use error::{Error, Result};

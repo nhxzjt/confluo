@@ -125,6 +125,12 @@ async fn ask(
 fn describe(requested: &Url, fetched: &Fetched, last: Option<u64>) -> Result<Probe> {
     let resp = &fetched.response;
     let status = resp.status();
+    if status.is_success()
+        && (crate::video::is_list_link(&fetched.url)
+            || http::header_str(resp, "content-type").is_some_and(crate::video::is_list_type))
+    {
+        return Err(Error::VideoList);
+    }
     let file_name = http::header_text(resp, "content-disposition")
         .and_then(|v| name::from_content_disposition(&v))
         .or_else(|| name::from_url(&fetched.url))

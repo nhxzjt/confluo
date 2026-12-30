@@ -211,6 +211,18 @@ pub fn bound_socket(bind: Option<&BindSpec>, remote: &SocketAddr) -> io::Result<
     Ok(socket)
 }
 
+pub fn udp_out(bind: Option<&BindSpec>) -> io::Result<tokio::net::UdpSocket> {
+    let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+    socket.set_nonblocking(true)?;
+    let mut from = Ipv4Addr::UNSPECIFIED;
+    if let Some(bind) = bind {
+        from = bind.v4.ok_or(io::ErrorKind::AddrNotAvailable)?;
+        sys::bind_to_interface(&socket, bind, true)?;
+    }
+    socket.bind(&SocketAddr::from((from, 0)).into())?;
+    tokio::net::UdpSocket::from_std(socket.into())
+}
+
 /// Opens a TCP connection that leaves through `bind` (or the OS default route).
 pub async fn connect(
     bind: Option<&BindSpec>,

@@ -1,4 +1,3 @@
-// Settings for the Confluo extension. Nothing leaves the browser except to 127.0.0.1.
 const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
 
@@ -17,22 +16,49 @@ async function check() {
   else show(`Connected to Confluo ${reply.version}.`, "ok");
 }
 
+async function videos() {
+  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+  const found = tab && (await api.runtime.sendMessage({ type: "videos", tab: tab.id }));
+  if (!found?.urls.length) return;
+  const title = Object.assign(document.createElement("h2"), { textContent: found.urls.length === 1 ? "A video on this page" : "Videos on this page" });
+  $("videos").replaceChildren(title, ...found.urls.map((url, n) => {
+    const row = Object.assign(document.createElement("div"), { className: "video" });
+    const name = (tab.title || new URL(url).hostname) + (n ? ` (${n + 1})` : "");
+    const save = Object.assign(document.createElement("button"), { type: "button", textContent: "Save" });
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      const { ok } = await api.runtime.sendMessage({ type: "save", url, title: name, page: found.page });
+      save.disabled = false;
+      save.textContent = ok ? "Sent" : "Save";
+      show(ok ? "Confluo is fetching it." : "Confluo did not take it. Is it open, and is the pairing code right?", ok ? "ok" : "bad");
+    });
+    row.append(Object.assign(document.createElement("span"), { textContent: name }), save);
+    return row;
+  }));
+}
+
 async function load() {
-  const s = await api.storage.local.get({ token: "", capture: true, cookies: false });
+  const s = await api.storage.local.get({ token: "", capture: true, cookies: false, videos: false });
   $("token").value = s.token;
   $("capture").checked = s.capture;
   $("cookies").checked = s.cookies;
-  await check();
+  $("watch").checked = s.videos;
+  await Promise.all([check(), videos()]);
 }
 
 $("save").addEventListener("click", async () => {
   let cookies = $("cookies").checked;
-  if (cookies) {
-    // Reading cookies is only asked for when the user turns this on.
-    cookies = await api.permissions.request({ permissions: ["cookies"], origins: ["<all_urls>"] });
+  let watch = $("watch").checked;
+  if (cookies || watch) {
+    const permissions = [cookies && "cookies", watch && "webRequest"].filter(Boolean);
+    const given = await api.permissions.request({ permissions, origins: ["<all_urls>"] });
+    cookies &&= given;
+    watch &&= given;
     $("cookies").checked = cookies;
+    $("watch").checked = watch;
   }
-  await api.storage.local.set({ token: $("token").value.trim(), capture: $("capture").checked, cookies });
+  if (!watch) await api.permissions.remove({ permissions: ["webRequest"] }).catch(() => {});
+  await api.storage.local.set({ token: $("token").value.trim(), capture: $("capture").checked, cookies, videos: watch });
   await check();
 });
 

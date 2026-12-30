@@ -59,6 +59,7 @@ pub struct RequestOptions {
     pub resolver: Option<Arc<crate::dns::Resolver>>,
     /// Use the Encrypted ClientHello keys of a server's HTTPS record, when the resolver finds them.
     pub ech: bool,
+    pub outside_only: bool,
 }
 
 /// The headers and the link may hold the person's login: neither is written out in full.
@@ -90,6 +91,7 @@ impl Default for RequestOptions {
             travel: None,
             resolver: None,
             ech: false,
+            outside_only: false,
         }
     }
 }
@@ -413,6 +415,10 @@ impl Conn {
         self.plain_via.is_some() || self.tunnelled
     }
 
+    pub(crate) fn went_local(&self) -> bool {
+        !self.proxied() && is_local_ip(self.remote.ip())
+    }
+
     fn alive(&self) -> bool {
         !self.sender.is_closed() && !self.task.is_finished()
     }
@@ -551,7 +557,13 @@ pub async fn get(
             // machine nearby (`nas`, `printer.lan`) may be redirected within the
             // local network; a public site must not point the downloader there.
             // Through a proxy the connection says where the proxy is, not where the file is.
-            let went_local = !conn.proxied() && is_local_ip(conn.remote.ip());
+            let went_local = conn.went_local();
+            if opts.outside_only && went_local {
+                *slot = None;
+                return Err(Error::Protocol(
+                    "refused a link of a public list that leads to a local address".into(),
+                ));
+            }
             if !redirected {
                 started_local |= went_local;
             } else if !started_local && went_local {

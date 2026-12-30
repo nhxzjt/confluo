@@ -272,10 +272,11 @@ async fn handle(
             let Ok(offer) = serde_json::from_slice::<Offer>(&body) else {
                 return Ok(fail(StatusCode::BAD_REQUEST, "not a valid offer", origin));
             };
-            let scheme_ok =
-                ["http://", "https://"].iter().any(|s| offer.url.to_ascii_lowercase().starts_with(s));
+            let scheme_ok = ["http://", "https://", "magnet:?"]
+                .iter()
+                .any(|s| offer.url.to_ascii_lowercase().starts_with(s));
             if !scheme_ok {
-                return Ok(fail(StatusCode::BAD_REQUEST, "only http and https links", origin));
+                return Ok(fail(StatusCode::BAD_REQUEST, "only http, https and magnet links", origin));
             }
             match on_offer(offer) {
                 Ok(id) => Ok(reply(StatusCode::OK, serde_json::json!({ "id": id }), origin)),

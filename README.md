@@ -48,6 +48,10 @@ are examples. Measured speeds are under [Benchmarks](#benchmarks).
   connections, the disk, or your own limit: the app names the one cause.
 - **Takes downloads from the browser.** The companion extension hands downloads from Chrome, Edge
   or Firefox to the app over `127.0.0.1` only, with a pairing code that never leaves the PC.
+- **Fetches the video a page plays.** A stream in pieces (`.m3u8`) comes over all your networks and ends up
+  as one MP4, copied without re-encoding. The extension can find it on the page for you.
+- **Fetches torrents.** A magnet link or a `.torrent` link, over all your networks, with nothing on this
+  PC that strangers can connect to, and no sharing after the download ends.
 - **Gives a file to another PC.** Hand over sends one file straight to another PC that runs Confluo, with
   a code and a yes, no account and no server in between.
 - **Says what you got.** What was checked about a finished file and by whom, and when a file is a
@@ -205,6 +209,9 @@ routing and parallel flows.
 - The saved list is written whole and flushed before it replaces the old one. On load, limits in it
   are clamped, an unreadable list is set aside as `downloads.json.unreadable`, and a path in it is
   only deleted or opened inside the download's own folder.
+- A torrent opens no door: Confluo only calls out. The connections to the others go through a relay on
+  `127.0.0.1` that wants a random password made for that one download, so they leave through the networks
+  you chose, and addresses in your home network are refused. See [Torrents](#torrents).
 - With a VPN active, automatic mode leaves routing to the system so traffic does not go around the
   VPN. Choosing an adapter by hand overrides that, and the app says so.
 
@@ -427,6 +434,45 @@ terminal), sees the name and size, and says yes or no before anything is saved.
 
 Measured on one PC with pretend links (127.0.0.x, 5 runs): 64 MiB over a 4 and a 2 MiB/s link reached 92 to 96 % of the sum of the two (5 runs, the aim was 85 %); with the fast link cut in the middle the file still arrived byte for byte, in 1.07 times what the slow link needs for the rest; with both cut it stopped with an error within 10 s; 2 GiB with no limit on loopback ran at 637 to 950 MiB/s on a quiet disk and at 100 to 250 MiB/s when the disk was busy (the aim of 1 GiB/s was not reached; the limit is writing the file to the disk and flushing it, which alone ran at 450 to 1,180 MiB/s here). Not tried: two real PCs over a real Wi-Fi and a cable.
 
+## Videos that come in pieces
+
+A link that ends in `.m3u8`, or one whose server says it is such a list, is read as a video: Confluo picks
+the best picture (or the best up to the height you set in Setup, `--video-height` on the command line),
+fetches the pieces over every network and puts them together. Nothing is re-encoded: the pictures and the
+sound in the MP4 are the ones the site sent.
+
+- It reads MP4 pieces with H.264, H.265 or AV1, and MPEG-TS pieces with H.264, both with AAC sound; sound in
+  a list of its own, AES-128, byte ranges and breaks in the middle. Pieces of another kind (H.265 in MPEG-TS,
+  for example) are kept as they came, in a `.ts` file, and the finished row says why.
+- A protected video (DRM) and a live broadcast are refused in words.
+- Checked on made-up samples of each kind, frame by frame against the source, and on three public test
+  streams: 585.8 MiB in 9.0 s, 464.9 MiB in 21 s and 314 MiB in 3.8 s, no decoding errors in any.
+- `Find the videos a page plays` in the extension is off until you turn it on, because the browser then lets
+  the extension see which addresses pages load. It looks only for lists of video pieces, reads each once more
+  from the same site to tell the qualities of one video from another video, keeps them until the tab closes,
+  and sends one to Confluo when you press Save.
+
+Fetch only what you may keep: the rules of a site and the law where you live still hold.
+
+## Torrents
+
+A magnet link or a link to a `.torrent` file is fetched from the others who have it.
+
+- **Who can reach what.** Nobody can connect to this PC through Confluo: it takes no incoming connections
+  and answers nobody's questions. It asks the network of torrent programs (the DHT) who has the torrent as
+  a read-only member, and asks the trackers the torrent names. Trackers that speak UDP are asked from a UDP
+  socket of the system's own network, which takes only the answers to its questions.
+- **What others see.** Those who share the torrent see your address and that you fetch it, as with every
+  torrent program. Parts you already have are passed on to them while you download. That stops when the
+  download is complete.
+- **What is checked.** Every piece against the SHA-1 the torrent lists. A name in a torrent that would leave
+  the folder, or that Windows would read as something else, stops the download.
+- **What does not work.** Torrents of version 2 only, choosing single files, sharing after the download, and
+  torrents behind a proxy or with "only post-quantum connections": those are refused instead of going around
+  your setting.
+- Measured once each with the Debian 13.8.0 installer (758 MiB, 2.5 Gbit/s line): 15.4 s from the `.torrent`
+  link and 12.9 s from a magnet link without a tracker; the SHA-256 was the one Debian publishes.
+
 ## Is it what it says?
 
 When a finished file is a program behind the name of a picture, a document, an archive or a film
@@ -572,10 +618,11 @@ property-tested.
 
 Checked outside `cargo test`, by hand-run scripts in this round:
 
-- **Browser extension in real browsers** (`extension/test/run.mjs`): Chromium 156 and Firefox 160
-  with the unpacked extension and the real app. Ten steps each, all passing: the extension loads,
+- **Browser extension in real browsers** (`extension/test/run.mjs`): Chromium 159 (14 steps) and
+  Firefox 160 (10 steps, 0.4.2) with the unpacked extension and the real app, all passing: the extension loads,
   finds the app, reports a wrong code, leaves the download to the browser while unpaired, pairs,
-  hands the download over, the app completes it, and the browser does not also keep a copy.
+  hands the download over, the app completes it, the browser does not also keep a copy, and in
+  Chromium a page's video is found once and becomes one MP4.
   Branded Chrome and Edge were not driven (they no longer load unpacked extensions from the command
   line); they run the same Manifest V3 code as Chromium.
 - **Installer**: silent install for the current user, start, a 300 MiB download through the
@@ -590,7 +637,7 @@ Checked outside `cargo test`, by hand-run scripts in this round:
 
 ## Known gaps
 
-- No torrents, Usenet, Telegram or FTP.
+- No Usenet, Telegram or FTP. Of a torrent, always all files.
 - DNS uses the system resolver unless two or more networks are in use on Windows, where each name is asked through the network the connection leaves through. Proxies follow the system (Windows settings and PAC scripts, the proxy variables elsewhere) or one you enter; a proxy on another computer is reached over the chosen network, one on this computer directly. A public name that the proxy itself resolves to a machine inside its network is the proxy's to refuse, as in a browser. Not measured: a proxy reached over a second real network, since the test PC has one.
 - **macOS and Linux have only been checked by automated tests.** The engine builds and passes its
   tests on both in CI, and Linux was also run by hand under WSL2. Neither was tried on a machine

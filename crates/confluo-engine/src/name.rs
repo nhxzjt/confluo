@@ -131,19 +131,20 @@ pub fn sanitize(raw: &str) -> String {
 
 /// `name (n).ext` for the first `n` where `taken` says the path is free.
 pub fn unique(dir: &Path, name: &str, taken: impl Fn(&Path) -> bool) -> String {
-    if !taken(&dir.join(name)) {
+    (0..10_000)
+        .map(|n| numbered(name, n))
+        .find(|candidate| !taken(&dir.join(candidate)))
+        .unwrap_or_else(|| numbered(name, std::process::id()))
+}
+
+pub fn numbered(name: &str, n: u32) -> String {
+    if n == 0 {
         return name.to_string();
     }
     let p = Path::new(name);
     let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or(name);
     let ext = p.extension().and_then(|s| s.to_str()).map(|e| format!(".{e}")).unwrap_or_default();
-    for n in 1..10_000 {
-        let candidate = format!("{stem} ({n}){ext}");
-        if !taken(&dir.join(&candidate)) {
-            return candidate;
-        }
-    }
-    format!("{stem} ({}){ext}", std::process::id())
+    format!("{stem} ({n}){ext}")
 }
 
 pub fn part_path(dir: &Path, name: &str) -> PathBuf {

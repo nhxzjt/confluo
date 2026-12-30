@@ -18,14 +18,22 @@
       #state { margin-top: 14px; color: var(--soft); }
       #state.ok { color: var(--ink); }
       #state.bad { color: var(--accent); }
+      #videos:not(:empty) { margin: 0 0 22px; }
+      #videos h2 { font-size: 14px; margin: 0 0 4px; }
+      #videos .video { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; }
+      #videos .video span { overflow-wrap: anywhere; min-width: 0; }
+      #videos .video button { margin: 0; padding: 8px 14px; flex: none; }
       p { color: var(--soft); margin: 6px 0 0 28px; }
     </style>
   </head>
   <body>
     <h1>Confluo</h1>
+    <div id="videos"></div>
     <label for="token">Pairing code</label>
     <input id="token" type="text" autocomplete="off" spellcheck="false" placeholder="from Confluo, Setup, Browser" />
     <label class="check"><input id="capture" type="checkbox" /> <span>Hand new downloads to Confluo</span></label>
+    <label class="check"><input id="watch" type="checkbox" /> <span>Find the videos a page plays</span></label>
+    <p>A number on the button then says how many there are. The extension asks the browser for permission to see which addresses pages load; it looks only for lists of video pieces and keeps them until the tab closes.</p>
     <label class="check"><input id="cookies" type="checkbox" /> <span>Send the cookies of the site with each link</span></label>
     <p>Needed for files behind a login. The extension then asks the browser for permission to read cookies.</p>
     <button id="save">Save</button>

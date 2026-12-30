@@ -27,6 +27,10 @@ pub enum Error {
     /// text is that link). The first link's part is already deleted when this is returned.
     #[error("starting again from another link")]
     OtherLink(String),
+    #[error("the link leads to a video list")]
+    VideoList,
+    #[error("{0}")]
+    Torrent(String),
     #[error("disk: {0}")]
     Disk(io::Error),
     #[error("not enough free space: need {need} bytes, {free} available")]

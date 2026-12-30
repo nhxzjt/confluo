@@ -58,6 +58,7 @@ pub fn options_for(base: &RequestOptions) -> RequestOptions {
         travel: None,
         resolver: base.resolver.clone(),
         ech: base.ech,
+        outside_only: base.outside_only,
     }
 }
 

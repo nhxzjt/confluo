@@ -4,6 +4,9 @@ targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-
 
 [advisories]
 version = 2
+ignore = [
+  { id = "RUSTSEC-2026-0293", reason = "ringbuf comes with librqbit-utp, which keeps plain bytes in it: a byte has no Drop that could panic, and Confluo never opens uTP" },
+]
 
 [licenses]
 version = 2

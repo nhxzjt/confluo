@@ -1,16 +1,18 @@
 [package]
 name = "confluo-engine"
-version = "0.4.2"
+version = "1.0.0"
 edition.workspace = true
 license.workspace = true
 publish = false
 
 [dependencies]
+aws-lc-rs = "1.19.0"
 base64 = "0.23.1"
 bytes = "1.12.1"
 http-body-util = "0.1.5"
 hyper = { version = "1.12.0", features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }
+librqbit = { version = "9.1.0", default-features = false, features = ["rust-tls"] }
 md-5 = "0.11.0"
 percent-encoding = "2.3.2"
 rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
@@ -24,7 +26,7 @@ tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_
 tracing = "0.1.44"
 url = "2.5.8"
 webpki-roots = "1.0.12"
-confluo-net = { version = "0.4.2", path = "../confluo-net" }
+confluo-net = { version = "1.0.0", path = "../confluo-net" }
 rustls-platform-verifier = "0.7.1"
 x509-parser = "0.18.1"
 roxmltree = "0.21.3"

@@ -35,6 +35,14 @@ pub struct Journal {
     /// not kept or grew too long: then it is not known who sent the part already here.
     #[serde(default)]
     pub wrote: Option<Vec<(u64, u64, String)>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pieces: Option<Pieces>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pieces {
+    pub plan: String,
+    pub sizes: Vec<u32>,
 }
 
 /// How a link is written into a journal. The journal sits in the download folder,
@@ -138,6 +146,7 @@ mod tests {
             file_name: "b".into(),
             travel: None,
             wrote: None,
+            pieces: None,
             done: RangeSet::from_spans([(0, 10), (50, 60)]),
         };
         save(&p, &j).unwrap();

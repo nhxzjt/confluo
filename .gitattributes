@@ -1,4 +1,5 @@
 * text=auto eol=lf
 crates/confluo-engine/tests/golden/** -text
+crates/confluo-engine/tests/data/video/** -text
 crates/confluo-engine/tests/data/magika/** -text
 crates/confluo-engine/assets/magika/** -text

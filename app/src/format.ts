@@ -28,7 +28,7 @@ export function duration(secs: number | null | undefined): string {
 
 export function percent(item: Item): number | null {
   if (item.status === "completed") return 100;
-  if (!item.size) return null;
+  if (!item.size) return item.snapshot?.share == null ? null : Math.min(100, item.snapshot.share * 100);
   return Math.min(100, (item.done / item.size) * 100);
 }
 
@@ -79,7 +79,7 @@ export function parseLinks(text: string): string[][] {
     const group = line
       .split(/\s*\|\s*|\s+/)
       .map((s) => s.trim())
-      .filter((s) => /^https?:\/\/\S+$/i.test(s));
+      .filter((s) => /^(https?:\/\/|magnet:\?)\S+$/i.test(s));
     if (!group.length) continue;
     if (line.includes("|")) out.push(group);
     else for (const u of group) out.push([u]);

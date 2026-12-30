@@ -3,14 +3,26 @@
 //   FIREFOX=path/to/firefox.exe node run.mjs <repo> firefox
 // Needs release builds of confluo-app and confluo-testsrv, and nothing else on port 47610.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 const [repo, which] = process.argv.slice(2);
 const rel = path.join(repo, "target", "release");
-const ext = path.join(repo, "extension");
 const work = mkdtempSync(path.join(tmpdir(), "confluo-ext-"));
+let ext = path.join(repo, "extension");
+if (which === "chromium") {
+  const granted = path.join(work, "extension");
+  cpSync(ext, granted, { recursive: true, filter: (f) => !f.includes("node_modules") });
+  const manifest = JSON.parse(readFileSync(path.join(granted, "manifest.json"), "utf8"));
+  manifest.permissions.push(...manifest.optional_permissions);
+  manifest.host_permissions = [...(manifest.host_permissions ?? []), ...manifest.optional_host_permissions];
+  delete manifest.optional_permissions;
+  delete manifest.optional_host_permissions;
+  writeFileSync(path.join(granted, "manifest.json"), JSON.stringify(manifest));
+  ext = granted;
+}
 const state = path.join(work, "state");
 const confluoDir = path.join(work, "confluo-downloads");
 const browserDir = path.join(work, "browser-downloads");
@@ -75,7 +87,7 @@ try {
   const linkPage = (name) =>
     "data:text/html," + encodeURIComponent(`<a id="dl" href="${page1}?n=${name}" download="${name}.bin">get</a>`);
 
-  let openOptions, fill, stateText, clickLink, browserName;
+  let openOptions, fill, stateText, clickLink, browserName, findVideos;
   if (which === "chromium") {
     const { chromium } = await import("playwright-core");
     const exe = process.env.CHROMIUM; // a Chromium or Chrome for Testing binary (branded Chrome no longer loads unpacked extensions from the command line)
@@ -103,6 +115,19 @@ try {
     clickLink = async (name) => {
       await pg.goto(linkPage(name));
       await pg.click("#dl");
+    };
+    findVideos = async (page) => {
+      await opt.check("#watch");
+      await opt.click("#save");
+      await until(async () => sw.evaluate("api.webRequest.onHeadersReceived.hasListener(onAnswer)"), 5000);
+      await pg.goto(page);
+      const tab = await sw.evaluate(async (at) => (await chrome.tabs.query({ url: `${at}*` }))[0].id, page);
+      const ask = () => opt.evaluate((id) => chrome.runtime.sendMessage({ type: "videos", tab: id }), tab);
+      const found = await until(async () => ((await ask()).urls.length ? ask() : null), 8000);
+      await sleep(700);
+      const badge = await sw.evaluate((tabId) => chrome.action.getBadgeText({ tabId }), tab);
+      const sent = found && (await opt.evaluate((m) => chrome.runtime.sendMessage(m), { type: "save", url: found.urls[0], title: "A film: part 1", page }));
+      return { now: await ask(), badge, sent };
     };
   } else {
     const { Builder, By } = await import("selenium-webdriver");
@@ -185,6 +210,32 @@ try {
   check("paired: the browser did not also download it", browserFiles().length === before, browserFiles().join(","));
   const confluoFile = done?.path && existsSync(done.path);
   check("paired: the file is on disk in Confluo's folder", !!confluoFile, done?.path ?? "");
+
+  if (findVideos) {
+    const shelf = path.join(repo, "crates", "confluo-engine", "tests", "data", "video", "two");
+    const player = `<title>A film: part 1</title><script>
+      (async () => {
+        const list = await (await fetch("/master.m3u8")).text();
+        for (const line of list.split("\\n").filter((l) => l && !l.startsWith("#"))) await fetch(line);
+      })();
+    </script>`;
+    const site = createServer((req, res) => {
+      const name = path.basename(new URL(req.url, "http://x").pathname);
+      if (!name) return res.end(player);
+      const inside = readdirSync(shelf, { recursive: true }).find((f) => path.basename(f) === name);
+      if (!inside) return res.writeHead(404).end();
+      res.writeHead(200, { "Content-Type": name.endsWith("m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t" });
+      res.end(readFileSync(path.join(shelf, inside)));
+    });
+    await new Promise((ready) => site.listen(0, "127.0.0.1", ready));
+    const { now, badge, sent } = await findVideos(`http://127.0.0.1:${site.address().port}/`);
+    check("a page's video is found once, not once per quality", now.urls.length === 1 && now.urls[0].endsWith("master.m3u8"), now.urls.join(","));
+    check("the button says how many", badge === "1", badge);
+    check("the video is handed to Confluo", sent?.ok === true, JSON.stringify(sent));
+    const film = await until(() => items().find((i) => i.file_name?.startsWith("A film") && i.status === "completed"), 20000);
+    check("Confluo makes one MP4 of it", !!film?.path?.endsWith(".mp4") && existsSync(film.path), film?.path ?? JSON.stringify(items().map((i) => [i.status, i.error])));
+    site.close();
+  }
 } catch (e) {
   check("run completed without an exception", false, String(e?.stack ?? e).slice(0, 600));
 } finally {

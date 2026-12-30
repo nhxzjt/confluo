@@ -69,6 +69,7 @@ pub struct Settings {
     /// Minisign public keys pinned for sites: a signature file beside a download from that
     /// host is checked with the key.
     pub minisign_pins: Vec<MinisignPin>,
+    pub video_height: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +93,7 @@ impl Default for Settings {
             post_quantum_only: false,
             own_dns: true,
             minisign_pins: Vec::new(),
+            video_height: 0,
         }
     }
 }
@@ -751,8 +753,23 @@ impl Manager {
         }
         for u in &new.urls {
             let url = Url::parse(u.trim()).map_err(|e| format!("{}: {e}", link::redact_text(u)))?;
+            if crate::torrent::is_torrent(&url) {
+                if new.urls.len() > 1 {
+                    return Err("a torrent finds its own sources; give it without other links".into());
+                }
+                if new.checksum.as_deref().is_some_and(|c| !c.trim().is_empty()) {
+                    return Err("a torrent brings its own checksums; add it without one".into());
+                }
+            }
+            if crate::torrent::is_magnet(&url) {
+                crate::torrent::check_magnet(url.as_str())?;
+                continue;
+            }
             if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
-                return Err(format!("{}: only http and https links are supported", link::redact_text(u)));
+                return Err(format!(
+                    "{}: only http, https and magnet links are supported",
+                    link::redact_text(u)
+                ));
             }
         }
         if let Some(dir) = &new.dir {
@@ -785,7 +802,16 @@ impl Manager {
             let shown_name = new
                 .file_name
                 .clone()
-                .or_else(|| Url::parse(&urls[0]).ok().and_then(|u| crate::name::from_url(&u)))
+                .or_else(|| {
+                    let url = Url::parse(&urls[0]).ok()?;
+                    if crate::torrent::is_magnet(&url) {
+                        return Some(crate::torrent::shown_name(&url));
+                    }
+                    if crate::video::is_list_link(&url) {
+                        return Some(crate::video::file_name(None, &url));
+                    }
+                    crate::name::from_url(&url)
+                })
                 .unwrap_or_else(|| link::redact_text(&urls[0]));
             let (shown_urls, sealed_urls) = hide_links(&urls);
             let rec = Record {
@@ -938,7 +964,7 @@ impl Manager {
                     && !st.items.iter().any(|other| part_of(other).as_ref() == Some(&part))
                 {
                     let journal = crate::journal::journal_path(&part);
-                    let ours = crate::journal::load(&journal).is_none_or(|j| {
+                    let ours = crate::journal::load(&journal).map_or(!part.is_dir(), |j| {
                         match (j.urls.first(), item.urls.first().and_then(|u| Url::parse(u).ok())) {
                             (Some(recorded), Some(url)) => crate::journal::same_link(recorded, url.as_str()),
                             _ => false,
@@ -946,7 +972,11 @@ impl Manager {
                     });
                     if ours {
                         let _ = std::fs::remove_file(journal);
-                        let _ = std::fs::remove_file(part);
+                        if part.is_dir() {
+                            let _ = std::fs::remove_dir_all(part);
+                        } else {
+                            let _ = std::fs::remove_file(part);
+                        }
                     }
                 }
             }
@@ -1040,6 +1070,7 @@ impl Inner {
                 }
                 let conns = st.settings.connections_per_network;
                 let (lookups, post_quantum_only) = (st.settings.proof_lookups, st.settings.post_quantum_only);
+                let video_height = st.settings.video_height;
                 let pins: Vec<(String, String)> =
                     st.settings.minisign_pins.iter().map(|p| (p.host.clone(), p.key.clone())).collect();
                 let Some(item) = st.items.iter_mut().find(|i| i.rec.status == Status::Queued) else { return };
@@ -1063,6 +1094,7 @@ impl Inner {
                     post_quantum_only,
                     resolver: Some(self.resolver.clone()),
                     minisign_pins: pins,
+                    most_height: Some(video_height).filter(|h| *h > 0),
                     ..Config::default()
                 };
                 let (tx, rx) = watch::channel(Command::Run);

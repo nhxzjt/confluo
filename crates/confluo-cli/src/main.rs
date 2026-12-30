@@ -37,6 +37,7 @@ OPTIONS (get):
                           at once; without this, a spare takes over by itself only while less than 64 MiB is done
       --no-lookups        do not look for published hashes, signatures or attestations beside the file or in its store's index
       --minisign-key KEY  check a signature file beside the download (file.minisig) with this minisign public key
+      --video-height N    of a video stream (.m3u8), take at most this height, like 720
       --post-quantum-only refuse connections that do not use a post-quantum key exchange
       --allow-metered <network>  also use this metered network (automatic mode leaves them out)
       --emulate-links <r,r>  pretend to have networks of these speeds (e.g. 4m,1m); for testing
@@ -61,6 +62,7 @@ struct Args {
     no_lookups: bool,
     restart_on_spare: bool,
     post_quantum_only: bool,
+    video_height: Option<u32>,
     /// Speeds of pretend networks, for testing the scheduler on one machine.
     emulate: Vec<u64>,
     connections: Option<usize>,
@@ -98,6 +100,7 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         no_lookups: false,
         restart_on_spare: false,
         post_quantum_only: false,
+        video_height: None,
         emulate: Vec::new(),
         connections: None,
         limit: 0,
@@ -121,6 +124,11 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
             "--no-lookups" => a.no_lookups = true,
             "--restart-on-other-link" => a.restart_on_spare = true,
             "--post-quantum-only" => a.post_quantum_only = true,
+            "--video-height" => {
+                let height = value("--video-height")?;
+                a.video_height =
+                    Some(height.trim_end_matches('p').parse().map_err(|_| "bad --video-height")?);
+            }
             "--emulate-links" => {
                 for part in value("--emulate-links")?.split(',') {
                     a.emulate.push(parse_rate(part).filter(|r| *r > 0).ok_or("bad --emulate-links")?);
@@ -176,7 +184,9 @@ fn progress_line(s: &Snapshot) -> String {
     let pct = s
         .size
         .filter(|t| *t > 0)
-        .map_or_else(|| "  ?".to_string(), |t| format!("{:3.0}", s.done as f64 * 100.0 / t as f64));
+        .map(|t| s.done as f64 / t as f64)
+        .or(s.share)
+        .map_or_else(|| "  ?".to_string(), |share| format!("{:3.0}", share * 100.0));
     let routes: Vec<String> =
         s.routes.iter().map(|r| format!("{} {}/s x{}", r.label, human(r.rate), r.connections)).collect();
     format!(
@@ -258,6 +268,7 @@ async fn get(args: Args) -> ExitCode {
         lookups: !args.no_lookups,
         restart_on_spare: args.restart_on_spare,
         post_quantum_only: args.post_quantum_only,
+        most_height: args.video_height,
         ..Config::default()
     };
     cfg.proxy = Some(Arc::new(match (&args.proxy, args.no_proxy) {

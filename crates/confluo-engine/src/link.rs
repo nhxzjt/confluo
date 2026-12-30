@@ -57,8 +57,16 @@ fn nested_in_path(url: &Url) -> bool {
     nested_login(&percent_encoding::percent_decode_str(url.path()).decode_utf8_lossy())
 }
 
+fn private_tracker(name: &str, value: &str) -> bool {
+    let numbered = name.strip_prefix("tr").is_some_and(|n| n.is_empty() || n.starts_with('.'));
+    numbered
+        && Url::parse(value).is_ok_and(|u| {
+            u.query().is_some() || u.path_segments().is_some_and(|mut parts| parts.any(|p| p.len() >= 16))
+        })
+}
+
 fn secret_pair(name: &str, value: &str) -> bool {
-    !value.is_empty() && (secret_name(name) || nested_login(value))
+    !value.is_empty() && (secret_name(name) || nested_login(value) || private_tracker(name, value))
 }
 
 /// The part after `#` never reaches a server; some sites keep the key of a file there.

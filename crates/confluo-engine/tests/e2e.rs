@@ -246,14 +246,20 @@ async fn per_connection_cap_is_beaten_with_more_connections() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pause_then_resume_fetches_only_the_rest() {
+    let dir = tempfile::tempdir().unwrap();
+    pause_then_resume(dir.path()).await;
+    pause_then_resume(dir.path()).await;
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2, "the second one has a name of its own");
+}
+
+async fn pause_then_resume(dir: &std::path::Path) {
     let size = 6 * MIB;
     let srv =
-        Server::local(Behavior { size, seed: 51, rate_total: Some(2 * MIB), ..Default::default() }).await;
-    let dir = tempfile::tempdir().unwrap();
+        Server::local(Behavior { size, seed: 51, rate_total: Some(4 * MIB), ..Default::default() }).await;
     let (_rtx, rrx) = watch::channel(vec![Route::system()]);
     let (ctx, crx) = watch::channel(Command::Run);
     let mut seen = 0u64;
-    let first = download(spec(dir.path(), &[srv.url()]), cfg(), rrx.clone(), crx, &mut |s| {
+    let first = download(spec(dir, &[srv.url()]), cfg(), rrx.clone(), crx, &mut |s| {
         seen = s.done;
         if s.done > 2 * MIB {
             let _ = ctx.send(Command::Pause);
@@ -266,7 +272,7 @@ async fn pause_then_resume_fetches_only_the_rest() {
     srv.behavior(|b| b.rate_total = None);
     let (_c2, crx2) = watch::channel(Command::Run);
     let mut first_done = None;
-    let second = download(spec(dir.path(), &[srv.url()]), cfg(), rrx, crx2, &mut |s| {
+    let second = download(spec(dir, &[srv.url()]), cfg(), rrx, crx2, &mut |s| {
         first_done.get_or_insert(s.done);
     })
     .await;

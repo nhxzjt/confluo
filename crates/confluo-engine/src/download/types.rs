@@ -105,6 +105,9 @@ pub struct Config {
     pub attestations_api: Option<Url>,
     /// Minisign public keys pinned for sites: (host, key).
     pub minisign_pins: Vec<(String, String)>,
+    pub most_height: Option<u32>,
+    #[doc(hidden)]
+    pub torrent_peers: Vec<std::net::SocketAddr>,
     /// Asks each network's own DNS servers for the names a connection through that network needs.
     pub resolver: Option<Arc<crate::dns::Resolver>>,
 }
@@ -136,6 +139,8 @@ impl Default for Config {
             store_plan: None,
             attestations_api: None,
             minisign_pins: Vec::new(),
+            most_height: None,
+            torrent_peers: Vec::new(),
             resolver: None,
         }
     }
@@ -221,6 +226,7 @@ pub struct Snapshot {
     pub phase: Phase,
     pub file_name: String,
     pub size: Option<u64>,
+    pub share: Option<f64>,
     pub done: u64,
     pub rate: f64,
     pub eta_secs: Option<f64>,
@@ -248,4 +254,31 @@ pub struct Snapshot {
     /// finished file, and only the lines about who made it are still on their way.
     #[serde(skip)]
     pub placed: Option<std::path::PathBuf>,
+}
+
+impl Snapshot {
+    pub(crate) fn blank(phase: Phase, file_name: String) -> Self {
+        Self {
+            phase,
+            file_name,
+            size: None,
+            share: None,
+            done: 0,
+            rate: 0.0,
+            eta_secs: None,
+            connections: 0,
+            routes: Vec::new(),
+            map: Vec::new(),
+            verdict: Verdict::Network,
+            shared_uplink: false,
+            resumable: true,
+            sources: 1,
+            steals: 0,
+            flush_ms: 0,
+            notes: Vec::new(),
+            other_link: false,
+            read_by: None,
+            placed: None,
+        }
+    }
 }

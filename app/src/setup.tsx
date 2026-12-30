@@ -23,6 +23,8 @@ function radioKeys(e: KeyboardEvent) {
   next?.click();
 }
 
+const HEIGHTS = [0, 1080, 720, 480];
+
 function Toggle(props: { on: boolean; label: string; onChange: (on: boolean) => void }) {
   return (
     <button class="switch" role="switch" aria-checked={props.on} onClick={() => props.onChange(!props.on)}>
@@ -144,6 +146,20 @@ export function Setup() {
               }}
             />
           </label>
+        </section>
+
+        <section>
+          <h3>Videos</h3>
+          <div class="choice" role="radiogroup" aria-label="Quality of videos" onKeyDown={radioKeys}>
+            <For each={HEIGHTS}>
+              {(h) => (
+                <button role="radio" aria-checked={s().video_height === h} onClick={() => void saveSettings({ video_height: h })}>
+                  {h ? `Up to ${h}p` : "The best there is"}
+                </button>
+              )}
+            </For>
+          </div>
+          <p>For a video that a page plays in pieces (a link that ends in .m3u8). Confluo fetches the pieces over every network and puts them together into one MP4. Protected videos and live broadcasts are left alone.</p>
         </section>
 
         <section>
