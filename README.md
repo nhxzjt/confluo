@@ -56,7 +56,7 @@ are examples. Measured speeds are under [Benchmarks](#benchmarks).
   a code and a yes, no account and no server in between.
 - **Says what you got.** What was checked about a finished file and by whom, and when a file is a
   program behind the name of a picture or a document.
-- **Small.** A 12 MB installer, ready in under a second after launch, no account, no ads,
+- **Small.** A 15 MB installer, ready in under a second after launch, no account, no ads,
   no telemetry.
 
 ## Screenshots

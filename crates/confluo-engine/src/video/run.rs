@@ -53,7 +53,7 @@ struct Board {
     held: u64,
     front: usize,
     tries: BTreeMap<usize, u32>,
-    failed: Option<Error>,
+    failed: Option<(usize, Error)>,
 }
 
 struct Job {
@@ -141,7 +141,7 @@ impl Job {
         let tries = b.tries.entry(n).or_default();
         *tries += 1;
         if *tries >= TRIES && b.failed.is_none() {
-            b.failed = Some(e);
+            b.failed = Some((n, e));
         }
     }
 
@@ -712,13 +712,10 @@ async fn once(
         if sizes.len() == total {
             break Ok(Command::Run);
         }
-        if let Some(e) = job.board.lock().unwrap().failed.take() {
+        if let Some((n, e)) = job.board.lock().unwrap().failed.take() {
             break Err(match e {
                 Error::Status { code: 401 | 403 | 410, .. } => e,
-                e => Error::GaveUp(format!(
-                    "piece {} of {total} of this video does not come: {e}",
-                    sizes.len() + 1
-                )),
+                e => Error::GaveUp(format!("piece {} of {total} of this video does not come: {e}", n + 1)),
             });
         }
 

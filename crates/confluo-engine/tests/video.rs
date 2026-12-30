@@ -188,6 +188,7 @@ async fn a_busy_server_is_asked_again_and_a_missing_piece_is_named() {
     assert_eq!(hash(&path), KINDS[0].2);
 
     shelf.broken.lock().unwrap().insert("locked/p1.ts".into(), (99, 404));
+    shelf.slow.lock().unwrap().insert("locked/p0.ts".into(), Duration::from_secs(3));
     let dir = tempfile::tempdir().unwrap();
     let said = words(run(spec(dir.path(), &[link])).await.result);
     assert!(said.contains("piece 2 of 3") && said.contains("404"), "{said}");

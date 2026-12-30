@@ -40,7 +40,7 @@
       <p class="by"><span lang="en">Created by</span><span lang="vi">Tác giả:</span> <a href="https://www.nhaajt.com" rel="author" translate="no">nhxzjt</a></p>
       <p class="lede"><span lang="en">Confluo is a download manager for Windows. It pulls one file through Ethernet, Wi-Fi and your phone at the same time.</span><span lang="vi">Confluo là trình tải file cho Windows. Nó kéo một file qua dây LAN, Wi-Fi và điện thoại cùng lúc.</span></p>
       <div class="go"><div class="command" data-ui><code>irm https://confluo.nhaajt.com/install.ps1 | iex</code><button type="button" class="copy">Copy</button></div><button id="share" type="button" class="button"><span lang="en">Send the link to my computer</span><span lang="vi">Gửi link sang máy tính</span></button><a class="button quiet" href="https://github.com/nhxzjt/confluo"><span lang="en">Source on GitHub</span><span lang="vi">Mã nguồn trên GitHub</span></a></div>
-      <p class="note"><span id="how"><span lang="en">Paste the line into PowerShell. 12 MB, free, open source.</span><span lang="vi">Dán dòng lệnh vào PowerShell. 12 MB, miễn phí, mã nguồn mở.</span></span> <span id="shared" role="status"></span></p>
+      <p class="note"><span id="how"><span lang="en">Paste the line into PowerShell. 15 MB, free, open source.</span><span lang="vi">Dán dòng lệnh vào PowerShell. 15 MB, miễn phí, mã nguồn mở.</span></span> <span id="shared" role="status"></span></p>
     </div>
     <button type="button" class="source ethernet" data-net="0" aria-pressed="false"><b><span lang="en">Ethernet</span><span lang="vi">Dây LAN</span></b> <span class="speed">400 Mb/s</span></button>
     <button type="button" class="source wifi" data-net="1" aria-pressed="false"><b><span lang="en">Wi-Fi</span><span lang="vi">Wi-Fi</span></b> <span class="speed">180 Mb/s</span></button>
@@ -119,6 +119,18 @@
       <figcaption><span lang="en">One file, opened: what holds it back, the last minute, and how much each network brought.</span><span lang="vi">Mở một file: thứ đang kìm nó lại, một phút gần nhất, và mỗi mạng đã mang về bao nhiêu.</span></figcaption></figure>
     <figure class="shot light"><img src="pictures/window-light.webp" width="1860" height="1200" loading="lazy" alt="The Confluo window in its light theme">
       <figcaption><span lang="en">The same window in light.</span><span lang="vi">Cũng cửa sổ đó ở nền sáng.</span></figcaption></figure>
+    <div class="opening low" id="videos">
+      <h2><span lang="en">Videos in pieces.<br>Torrents, too</span><span lang="vi">Video chia mảnh.<br>Cả torrent nữa</span></h2>
+      <p class="large"><span lang="en">Many pages play a video as hundreds of small pieces. Give Confluo the link of the list and one MP4 comes out, picture and sound untouched. Magnet and .torrent links run over the same networks. While a torrent downloads, the parts you have are passed on to the others who share it; that stops when the file is done.</span><span lang="vi">Nhiều trang phát video thành hàng trăm mảnh nhỏ. Đưa Confluo link của danh sách đó, bạn nhận về một file MP4, hình và tiếng giữ nguyên. Link magnet và .torrent cũng chạy qua các mạng đó. Trong lúc tải torrent, phần bạn đã có được chuyển tiếp cho những người cùng chia sẻ; tải xong là dừng.</span></p>
+    </div>
+    <figure class="shot give"><img src="pictures/videos-torrents.webp" width="1888" height="1216" loading="lazy" alt="The Confluo window: a video named how-rivers-meet.mp4 is at 67 percent and Debian’s installer, fetched through its magnet link, at 18 percent">
+      <figcaption><span lang="en">A sample video in 80 pieces and Debian’s installer through its magnet link, side by side. The speed was held under 38 MiB/s for the picture.</span><span lang="vi">Một video mẫu gồm 80 mảnh và bộ cài Debian qua link magnet, chạy cạnh nhau. Tốc độ được giữ dưới 38 MiB/s để chụp ảnh.</span></figcaption></figure>
+    <div class="told">
+      <h3><span lang="en">The browser finds them</span><span lang="vi">Trình duyệt tìm giúp</span></h3>
+      <p><span lang="en">The extension can count the videos a page plays and offer them for saving. It is off until you switch it on, and then the browser asks for your permission.</span><span lang="vi">Tiện ích có thể đếm các video mà trang đang phát và đưa nút lưu. Tính năng này tắt sẵn; khi bạn bật, trình duyệt sẽ hỏi quyền.</span></p>
+      <h3><span lang="en">What it leaves alone</span><span lang="vi">Thứ nó không đụng tới</span></h3>
+      <p><span lang="en">Videos with copy protection and live broadcasts are not saved. Confluo says so instead of leaving half a file.</span><span lang="vi">Video có khóa chống sao chép và chương trình phát trực tiếp thì không lưu được. Confluo nói rõ điều đó thay vì để lại nửa file.</span></p>
+    </div>
     <div class="opening low" id="hand-over">
       <h2><span lang="en">Give a file<br>to another PC</span><span lang="vi">Đưa file<br>sang máy khác</span></h2>
       <p class="large"><span lang="en">Hand over sends one file straight to another PC that runs Confluo, over the networks the two share. You give a code, the other person says yes. No account and no server in between.</span><span lang="vi">Hand over đưa một file thẳng sang máy khác cũng có Confluo, qua những mạng hai máy dùng chung. Bạn đưa mã, người kia bấm đồng ý. Không tài khoản, không máy chủ đứng giữa.</span></p>
